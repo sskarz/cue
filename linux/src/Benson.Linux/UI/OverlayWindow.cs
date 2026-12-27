@@ -22,7 +22,7 @@ internal sealed class OverlayWindow : Window
     private readonly Screen _screen;
     private readonly Canvas _canvas = new() { IsHitTestVisible = false };
     private readonly Path _cursor;
-    private readonly Ellipse _ring = new() { Stroke = UiKit.Hex("#FF2A8CFA"), StrokeThickness = 2 };
+    private readonly Ellipse _ring = new() { Stroke = UiKit.Hex("#FFC92A2A"), StrokeThickness = 2 };
 
     public OverlayWindow(Screen screen)
     {
@@ -45,7 +45,7 @@ internal sealed class OverlayWindow : Window
         _cursor = new Path
         {
             Data = UiKit.Geo("M 0,0 L 0,17 L 4.5,13 L 7.5,20 L 10.5,18.8 L 7.6,12 L 13.5,12 Z"),
-            Fill = UiKit.Hex("#FF2A8CFA"),
+            Fill = UiKit.Hex("#FF151515"),
             Stroke = Brushes.White,
             StrokeThickness = 1.4,
             IsVisible = false
@@ -152,14 +152,14 @@ internal sealed class OverlayWindow : Window
                 Height = Math.Max(24, step.Rect.Height / _screen.Scaling),
                 RadiusX = 10,
                 RadiusY = 10,
-                Stroke = UiKit.Accent,
+                Stroke = UiKit.Hex("#FFC92A2A"),
                 StrokeThickness = 2.6,
-                Fill = new SolidColorBrush(Color.Parse("#FF5BC7FF"), 0.10)
+                Fill = new SolidColorBrush(Color.Parse("#FFC92A2A"), 0.10)
             };
             Canvas.SetLeft(r, p.X);
             Canvas.SetTop(r, p.Y);
             _canvas.Children.Add(r);
-            AddChip($"{guideLabel}  {step.Label}", Color.Parse("#FF5BC7FF"), p.X + r.Width / 2, Math.Max(20, p.Y - 26));
+            AddChip($"{guideLabel}  {step.Label}", Color.Parse("#FFC92A2A"), p.X + r.Width / 2, Math.Max(20, p.Y - 26));
         }
 
         if (pending?.TargetRect is { } target && area.Contains(target.Center))

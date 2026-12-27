@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Benson.Core.Networking;
+using Benson.Core.Models;
 using Benson.Core.State;
 using Benson.Linux.App;
 
@@ -40,14 +41,6 @@ internal sealed class TrayController : IDisposable
             Menu = menu,
             IsVisible = true
         };
-        try
-        {
-            using var stream = AssetLoader.Open(new Uri("avares://Benson/Assets/tray.png"));
-            _icon.Icon = new WindowIcon(stream);
-        }
-        catch
-        {
-        }
         _icon.Clicked += (_, _) => _app.ToggleSettings();
         if (Application.Current is { } current)
             TrayIcon.SetIcons(current, new TrayIcons { _icon });
@@ -86,6 +79,23 @@ internal sealed class TrayController : IDisposable
                 _state.IsListeningPausedForLock,
                 _state.IsSessionAwake);
             _icon.ToolTipText = extra is null ? label : $"{label}\n{extra}";
+            string pose = _state.Phase switch
+            {
+                JarvisPhase.Sleeping when _state.ActiveWatcherSummary != null => "watching",
+                JarvisPhase.Sleeping when _app.MicFailure != null => "micfail",
+                JarvisPhase.Sleeping when !listening => "paused",
+                JarvisPhase.Sleeping when _state.IsSessionAwake => "awake",
+                JarvisPhase.Sleeping => "ready",
+                JarvisPhase.Paused => "paused",
+                JarvisPhase.Listening => "listening",
+                JarvisPhase.Thinking => "thinking",
+                JarvisPhase.Acting => "acting",
+                JarvisPhase.Confirming => "confirming",
+                JarvisPhase.Error => "error",
+                _ => "ready"
+            };
+            using var stream = AssetLoader.Open(new Uri($"avares://Benson/Assets/tray/{pose}.png"));
+            _icon.Icon = new WindowIcon(stream);
         });
     }
 

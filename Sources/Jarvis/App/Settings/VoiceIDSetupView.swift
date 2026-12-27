@@ -122,11 +122,27 @@ final class VoiceIDSetup: ObservableObject, Identifiable {
 struct VoiceIDSetupView: View {
     @ObservedObject var setup: VoiceIDSetup
     let onClose: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         VStack(spacing: 18) {
-            if setup.step == .finished { finished } else { reading }
+            if setup.step == .finished {
+                finished
+                    .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+            } else {
+                reading
+                    .transition(.opacity)
+            }
         }
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced),
+            value: setup.step
+        )
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduced),
+            value: setup.count
+        )
         .padding(24)
         .frame(width: 440)
         .onReceive(NotificationCenter.default.publisher(for: .bensonSettingsWindowClosed)) { _ in onClose() }

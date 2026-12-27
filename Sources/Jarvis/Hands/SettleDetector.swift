@@ -404,8 +404,9 @@ public final class SettleDetector: @unchecked Sendable {
                 object: nil,
                 queue: nil
             ) { [weak self] note in
-                let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier ?? 0
-                self?.recordActivation(pid: pid)
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let pid = app?.processIdentifier ?? 0
+                self?.recordActivation(pid: pid, appName: app?.localizedName, bundleID: app?.bundleIdentifier)
             }
             lock.lock()
             activationObserver = obs
@@ -435,6 +436,9 @@ public final class SettleDetector: @unchecked Sendable {
         pixels.append(PixelRecord(uptime: change.uptime, rects: change.changedRects, idle: change.isIdle))
         trim(now)
         lock.unlock()
+        if SWMLiteConfig.isEnabled, !change.isIdle {
+            WorldStateGraph.shared.invalidateScreenMotion(rects: change.changedRects)
+        }
         wakeWaiters()
     }
 
@@ -444,14 +448,20 @@ public final class SettleDetector: @unchecked Sendable {
         axEvents.append(AXRecord(uptime: now, pid: pid, name: name))
         trim(now)
         lock.unlock()
+        if SWMLiteConfig.isEnabled {
+            WorldStateGraph.shared.invalidateAXEvent(pid: pid, notification: name)
+        }
         wakeWaiters()
     }
 
-    private func recordActivation(pid: pid_t) {
+    private func recordActivation(pid: pid_t, appName: String? = nil, bundleID: String? = nil) {
         let now = Self.now()
         lock.lock()
         activations.append((now, pid))
         lock.unlock()
+        if SWMLiteConfig.isEnabled {
+            WorldStateGraph.shared.invalidateAppActivation(pid: pid, appName: appName, bundleID: bundleID)
+        }
         wakeWaiters()
     }
 

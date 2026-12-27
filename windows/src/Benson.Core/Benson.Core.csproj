@@ -20,6 +20,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../Sources/Jarvis/Audio/SoundAssets/*.wav" LogicalName="Benson.Sound.%(Filename).wav" />
     <EmbeddedResource Include="$(BensonUpdatePublicKeyFile)" LogicalName="update-public-key.txt" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../../Resources/Shared/talk-over.json" LogicalName="Benson.Shared.talk-over.json" />
     <AssemblyMetadata Include="BensonUpdateManifestUrl" Value="$(BensonUpdateManifestUrl)" />

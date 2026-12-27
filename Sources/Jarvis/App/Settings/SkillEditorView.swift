@@ -7,6 +7,7 @@ struct SkillEditorView: View {
     @State private var draft: SkillDraft
     @State private var problem: SkillDraft.Problem?
     @FocusState private var focus: Focus?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Focus: Hashable {
         case name
@@ -45,7 +46,10 @@ struct SkillEditorView: View {
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let problem { SettingsNote(text: problem.text, systemImage: "exclamationmark.triangle", tint: .orange) }
+            if let problem {
+                SettingsNote(text: problem.text, systemImage: "exclamationmark.triangle", tint: .orange)
+                    .transition(.opacity)
+            }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onClose).keyboardShortcut(.cancelAction)
@@ -53,6 +57,14 @@ struct SkillEditorView: View {
             }
             .controlSize(.large)
         }
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+            value: problem?.text
+        )
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+            value: draft.steps.count
+        )
         .padding(20)
         .frame(width: 580)
         .onAppear { focus = draft.id == nil ? .name : nil }
@@ -76,7 +88,11 @@ struct SkillEditorView: View {
                 if draft.steps.isEmpty { Text("No steps yet").foregroundStyle(.secondary) }
             }
             .onChange(of: focus) { _, now in
-                if case .step(let id) = now { withAnimation { proxy.scrollTo(id) } }
+                if case .step(let id) = now {
+                    withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion)) {
+                        proxy.scrollTo(id)
+                    }
+                }
             }
         }
     }
@@ -158,12 +174,18 @@ struct SkillEditorView: View {
 
     private func add(_ kind: SkillDraft.Kind) {
         let step = SkillDraft.Step(kind)
-        draft.steps.append(step)
+        withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion)) {
+            draft.steps.append(step)
+        }
         // The row has to be there before it can take the keyboard.
         DispatchQueue.main.async { focus = .step(step.id) }
     }
 
-    private func remove(_ id: UUID) { draft.steps.removeAll { $0.id == id } }
+    private func remove(_ id: UUID) {
+        withAnimation(CueMotion.adaptiveExit(duration: CueMotion.Timing.overlayOut, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion)) {
+            draft.steps.removeAll { $0.id == id }
+        }
+    }
 
     private func save() {
         let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)

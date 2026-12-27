@@ -74,6 +74,7 @@ public sealed class TrayIconManager : IDisposable
                 onToggleSettings();
         };
         _menu.Opening += (_, _) => RefreshMenuLabelsCore();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         RefreshMenuLabelsCore();
         UpdatePhaseCore(_appState.Phase, _appState.IsWakeListeningEnabled, _appState.IsSessionAwake);
@@ -88,6 +89,22 @@ public sealed class TrayIconManager : IDisposable
     public void RefreshMenuLabels()
     {
         RunOnUi(RefreshMenuLabelsCore);
+    }
+
+    private void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        RunOnUi(() => { _lastIconKey = string.Empty; UpdatePhaseCore(_appState.Phase, _appState.IsWakeListeningEnabled, _appState.IsSessionAwake); });
+    }
+
+    private static bool IsLightTaskbar()
+    {
+        try
+        {
+            return (int?)Microsoft.Win32.Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "SystemUsesLightTheme", 0) == 1;
+        }
+        catch { return false; }
     }
 
     private void RefreshMenuLabelsCore()
@@ -145,7 +162,7 @@ public sealed class TrayIconManager : IDisposable
         }
 
         _notifyIcon.Text = tip.Length <= 63 ? tip : tip[..63];
-        SwapIcon(RenderStatusIcon(dotColor, !wakeEnabled));
+        SwapIcon(RenderStatusIcon(phase, phase == JarvisPhase.Paused || (phase == JarvisPhase.Sleeping && !wakeEnabled), awake));
     }
 
     private void SwapIcon((Drawing.Icon Icon, IntPtr HIcon) next)
@@ -161,41 +178,49 @@ public sealed class TrayIconManager : IDisposable
         WpfHelpers.DestroyIconSafe(oldHIcon);
     }
 
-    private (Drawing.Icon Icon, IntPtr HIcon) RenderStatusIcon(Drawing.Color dotColor, bool dimmed)
+    // Static poses respect reduced-motion preferences and remain distinct at tray size.
+    private (Drawing.Icon Icon, IntPtr HIcon) RenderStatusIcon(JarvisPhase phase, bool paused, bool awake)
     {
         using var bmp = new Drawing.Bitmap(32, 32, Drawing.Imaging.PixelFormat.Format32bppArgb);
         using (var g = Drawing.Graphics.FromImage(bmp))
         {
             g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias;
-            g.InterpolationMode = Drawing2D.InterpolationMode.HighQualityBicubic;
             g.Clear(Drawing.Color.Transparent);
-
-            if (_baseIcon is not null)
+            // Match the taskbar theme and redraw when system preferences change.
+            var color = IsLightTaskbar() ? Drawing.Color.Black : Drawing.Color.White;
+            using var ink = new Drawing.Pen(color, 2.3f) { StartCap = Drawing2D.LineCap.Round, EndCap = Drawing2D.LineCap.Round, LineJoin = Drawing2D.LineJoin.Round };
+            using var fill = new Drawing.SolidBrush(color);
+            using var card = new Drawing2D.GraphicsPath();
+            card.AddArc(5, 3, 6, 6, 180, 90); card.AddArc(21, 3, 6, 6, 270, 90);
+            card.AddArc(21, 23, 6, 6, 0, 90); card.AddArc(5, 23, 6, 6, 90, 90); card.CloseFigure();
+            g.DrawPath(ink, card); g.DrawLine(ink, 6, 9, 26, 9);
+            if (paused)
             {
-                using var picture = _baseIcon.ToBitmap();
-                using var fade = new Drawing.Imaging.ImageAttributes();
-                fade.SetColorMatrix(new Drawing.Imaging.ColorMatrix { Matrix33 = dimmed ? 0.5f : 1f });
-                g.DrawImage(picture, new Drawing.Rectangle(0, 0, 32, 32), 0, 0, picture.Width, picture.Height, Drawing.GraphicsUnit.Pixel, fade);
+                g.DrawLine(ink, 10, 18, 13, 18); g.DrawLine(ink, 18, 18, 21, 18);
             }
             else
             {
-                // The icon file is missing: a plain disc and pointer.
-                using var disc = new Drawing.SolidBrush(Drawing.Color.FromArgb(dimmed ? 128 : 255, 15, 116, 245));
-                g.FillEllipse(disc, 1, 1, 30, 30);
-                using var pointer = new Drawing.SolidBrush(Drawing.Color.FromArgb(dimmed ? 128 : 255, 255, 255, 255));
-                g.FillPolygon(pointer, [new Drawing.PointF(9, 9), new(26, 15), new(18.5f, 18.5f), new(15, 26)]);
+                g.FillEllipse(fill, 10, 14, 3.5f, 6); g.FillEllipse(fill, 18, 14, 3.5f, 6);
             }
-
-            // Bottom-right status indicator dot with dark cutout ring
-            using var cutoutBrush = new Drawing.SolidBrush(Drawing.Color.FromArgb(250, 16, 18, 24));
-            g.FillEllipse(cutoutBrush, 19, 19, 12, 12);
-            using var dotBrush = new Drawing.SolidBrush(dotColor);
-            g.FillEllipse(dotBrush, 21, 21, 8, 8);
+            switch (phase)
+            {
+                case JarvisPhase.Listening:
+                    g.DrawArc(ink, 25, 12, 5, 10, -70, 140); break;
+                case JarvisPhase.Thinking:
+                    g.FillEllipse(fill, 26, 4, 2, 2); g.FillEllipse(fill, 29, 1, 3, 3); break;
+                case JarvisPhase.Acting:
+                    g.DrawEllipse(ink, 26, 23, 4, 4); break;
+                case JarvisPhase.Confirming:
+                    g.DrawLine(ink, 29, 4, 29, 9); g.FillEllipse(fill, 28, 11, 2, 2); break;
+                case JarvisPhase.Error:
+                    g.DrawLine(ink, 28, 4, 30, 6); g.DrawLine(ink, 30, 6, 28, 8); g.FillEllipse(fill, 27, 10, 2, 2); break;
+                default:
+                    if (!paused && awake) g.DrawArc(ink, 25, 13, 4, 8, -70, 140);
+                    break;
+            }
         }
-
         IntPtr hIcon = bmp.GetHicon();
-        var icon = Drawing.Icon.FromHandle(hIcon);
-        return (icon, hIcon);
+        return (Drawing.Icon.FromHandle(hIcon), hIcon);
     }
 
     private static Drawing.Icon? TryLoadBaseIcon()
@@ -221,6 +246,7 @@ public sealed class TrayIconManager : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         void Cleanup()
         {
             try

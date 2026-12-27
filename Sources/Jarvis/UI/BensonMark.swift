@@ -211,12 +211,14 @@ public final class CueMarkView: NSView {
     public func show(pose: CueMascotPose, reduceMotion: Bool, strength: Float = 1) {
         let changedPose = pose != self.pose
         let changedReduce = reduceMotion != self.reduceMotion
+        let previousTilt = self.baseTilt
         self.pose = pose
         self.reduceMotion = reduceMotion
 
         if strength != container.opacity {
             CATransaction.begin()
-            CATransaction.setAnimationDuration(CueMotion.Timing.morph)
+            CATransaction.setAnimationDuration(reduceMotion ? CueMotion.Timing.reduceMotionFade : CueMotion.Timing.morph)
+            CATransaction.setAnimationTimingFunction(CueMotion.fastStartTimingFunction)
             container.opacity = strength
             CATransaction.commit()
         }
@@ -224,6 +226,44 @@ public final class CueMarkView: NSView {
         if changedPose || changedReduce {
             applyPoseGeometry()
             refreshAnimationState()
+            if changedPose && !reduceMotion && !isHidden,
+               let window, window.occlusionState.contains(.visible) {
+                animatePoseTransition(fromTilt: previousTilt, toTilt: baseTilt)
+            }
+        }
+    }
+
+    /// Smoothly blends card tilt and accessory entrance across mascot pose switches
+    /// so transitions like `.resting` → `.listening` → `.thinking` → `.acting` → `.happy` never snap.
+    private func animatePoseTransition(fromTilt: CGFloat, toTilt: CGFloat) {
+        if abs(toTilt - fromTilt) > 0.001 {
+            let tiltBlend = CABasicAnimation(keyPath: "transform.rotation.z")
+            tiltBlend.fromValue = fromTilt
+            tiltBlend.toValue = toTilt
+            tiltBlend.duration = CueMotion.Timing.morph
+            tiltBlend.timingFunction = CueMotion.fastStartTimingFunction
+            cardGroup.add(tiltBlend, forKey: "cue.poseTilt")
+        }
+
+        let revealedAccessories: [CALayer] = {
+            switch pose {
+            case .listening: return [soundArcsLayer]
+            case .thinking: return [thoughtGroup]
+            case .acting: return [actionPropsGroup]
+            case .happy: return [cheekCheckLayer, happySparksGroup]
+            case .sleeping: return [sleepZ1, sleepZ2]
+            case .puzzled: return [puzzledMark]
+            case .resting, .confirming: return []
+            }
+        }()
+
+        for accessory in revealedAccessories {
+            let fadeIn = CABasicAnimation(keyPath: "opacity")
+            fadeIn.fromValue = 0.0
+            fadeIn.toValue = accessory.opacity
+            fadeIn.duration = CueMotion.Timing.overlayIn
+            fadeIn.timingFunction = CueMotion.fastStartTimingFunction
+            accessory.add(fadeIn, forKey: "cue.poseAccessoryIn")
         }
     }
 

@@ -167,7 +167,8 @@ public enum SoundCue
     Confirm,
     Abort,
     /// <summary>Benson went on standby by itself: its name is needed again.</summary>
-    SessionClosed
+    SessionClosed,
+    Listening
 }
 
 public enum SecretAccount

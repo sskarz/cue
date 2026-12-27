@@ -13,7 +13,9 @@ public enum CueMotion {
         public static let barIn: Double = 0.12
         public static let overlayIn: Double = 0.14
         public static let morph: Double = 0.15
+        public static let notchRetract: Double = 0.15
         public static let panel: Double = 0.18
+        public static let notchExpand: Double = 0.20
         public static let cap: Double = 0.25
         public static let reduceMotionFade: Double = 0.10
     }

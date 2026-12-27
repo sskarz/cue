@@ -137,6 +137,12 @@ public enum ScreenChange {
         abs(a.x - b.x) <= 1 && abs(a.y - b.y) <= 1 && abs(a.w - b.w) <= 2 && abs(a.h - b.h) <= 2
     }
 
+    /// Propagates a structural screen diff to `WorldStateGraph` when SWM-Lite is enabled (no-op when disabled).
+    public static func notifyWorldGraph(_ diff: ScreenDifference, in digest: ScreenDigest, graph: WorldStateGraph = .shared) {
+        guard SWMLiteConfig.isEnabled else { return }
+        graph.observeScreenDifference(diff, in: digest)
+    }
+
     /// `leavingOut`: what is not looked at.
     static func between(
         _ before: ScreenDigest, _ now: ScreenDigest, ignoring: OwnMovement = OwnMovement(), leavingOut: (ScreenDigest.Item) -> Bool = { _ in false }

@@ -31,12 +31,14 @@ public struct MenuBarPanelView: View {
     static let width: CGFloat = 312
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Snapshot renders only: the row drawn highlighted, to check the hover look.
     static var snapshotHighlight: MenuBarPanelRow?
 
     public var body: some View {
         let dark = colorScheme == .dark
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         let content = MenuBarPanelContent(inputs)
         let cardColor = CueTheme.Swatches.card.color(dark: dark)
         let inkColor = CueTheme.Swatches.ink.color(dark: dark)
@@ -55,17 +57,20 @@ public struct MenuBarPanelView: View {
                 PanelSeparator()
                 ForEach(content.alerts, id: \.self) { alert in
                     alertRow(alert)
+                        .transition(.opacity)
                 }
             }
 
             if let setup = content.setup {
                 PanelSeparator()
                 setupSection(setup)
+                    .transition(.opacity)
             }
 
             if let session = content.session {
                 PanelSeparator()
                 sessionSection(session)
+                    .transition(.opacity)
             }
 
             if let controls = content.controls {
@@ -78,6 +83,22 @@ public struct MenuBarPanelView: View {
             PanelSeparator()
             menuItems(content)
         }
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced),
+            value: content.alerts
+        )
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced),
+            value: content.setup
+        )
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced),
+            value: content.session
+        )
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced),
+            value: content.controls
+        )
         .padding(.top, 10)
         .padding(.bottom, 7)
         .frame(width: Self.width, alignment: .leading)
@@ -318,6 +339,11 @@ public struct MenuBarPanelView: View {
                     .foregroundStyle(inkSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .contentTransition(.numericText())
+                    .animation(
+                        CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                        value: content.statusLine
+                    )
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -385,22 +411,28 @@ public struct MenuBarPanelView: View {
 
     @ViewBuilder
     private func setupStep(_ row: MenuBarPanelRow, symbol: String, title: String, action: String, done: Bool) -> some View {
-        if done {
-            PanelInfoRow(
-                icon: PanelIcon(symbol: symbol, tone: .accent),
-                title: title,
-                trailing: .checkmark,
-                accessibilityLabel: "\(title), done"
-            )
-        } else {
-            PanelActionRow(
-                row: row,
-                icon: PanelIcon(symbol: symbol, tone: .neutral),
-                title: title,
-                trailing: .text(action),
-                accessibilityLabel: "\(action): \(title)"
-            ) { perform(row) }
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
+        Group {
+            if done {
+                PanelInfoRow(
+                    icon: PanelIcon(symbol: symbol, tone: .accent),
+                    title: title,
+                    trailing: .checkmark,
+                    accessibilityLabel: "\(title), done"
+                )
+                .transition(.opacity)
+            } else {
+                PanelActionRow(
+                    row: row,
+                    icon: PanelIcon(symbol: symbol, tone: .neutral),
+                    title: title,
+                    trailing: .text(action),
+                    accessibilityLabel: "\(action): \(title)"
+                ) { perform(row) }
+                .transition(.opacity)
+            }
         }
+        .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced), value: done)
     }
 
     // MARK: - Session
@@ -753,9 +785,11 @@ private struct PanelHighlight: View {
     let isHighlighted: Bool
     var isPressed = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let dark = colorScheme == .dark
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         let paper = CueTheme.Swatches.paper.color(dark: dark)
         let ink = CueTheme.Swatches.ink.color(dark: dark)
         let accent = CueTheme.Swatches.accent.color(dark: dark)
@@ -764,6 +798,14 @@ private struct PanelHighlight: View {
             .overlay(
                 RoundedRectangle(cornerRadius: PanelMetrics.cornerRadius, style: .continuous)
                     .stroke(isPressed ? accent : (isHighlighted ? ink : Color.clear), lineWidth: CueTheme.Metrics.hairline)
+            )
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.quickExit, reduceMotion: reduced),
+                value: isHighlighted
+            )
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.quickExit, reduceMotion: reduced),
+                value: isPressed
             )
     }
 }
@@ -996,6 +1038,11 @@ private struct PanelEffortRow: View {
                 .foregroundStyle(inkSecondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.numericText())
+                .animation(
+                    CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                    value: detail
+                )
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, PanelMetrics.contentInset - PanelMetrics.highlightInset)

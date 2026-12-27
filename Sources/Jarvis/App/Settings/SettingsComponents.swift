@@ -319,7 +319,7 @@ struct SettingsForm<Content: View>: View {
         Task { @MainActor in
             // Let a just-opened "Show advanced" section lay out first.
             try? await Task.sleep(nanoseconds: 120_000_000)
-            withAnimation(CueMotion.fastStart(duration: CueMotion.Timing.panel)) {
+            withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel)) {
                 proxy.scrollTo(target, anchor: .center)
             }
             if navigator.scrollTarget == target {
@@ -343,15 +343,19 @@ struct SettingsKeyRow<Field: Hashable>: View {
     var entry: SettingsSearchEntry? = nil
     let onSave: () -> Void
     let onClear: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let showingSaved = isSaved && input.isEmpty
         LabeledContent {
             HStack(spacing: 8) {
-                if isSaved && input.isEmpty {
+                if showingSaved {
                     Label("Saved in Keychain", systemImage: "checkmark.circle.fill")
                         .labelStyle(SavedKeyLabelStyle())
+                        .transition(.opacity)
                     Button("Remove", role: .destructive, action: onClear)
                         .accessibilityLabel("Remove \(title)")
+                        .transition(.opacity)
                 } else {
                     SecureField(title, text: $input, prompt: Text(placeholder))
                         .textFieldStyle(.plain)
@@ -383,12 +387,18 @@ struct SettingsKeyRow<Field: Hashable>: View {
                         .focused(focus, equals: field)
                         .onSubmit(onSave)
                         .accessibilityLabel(title)
+                        .transition(.opacity)
                     Button("Save", action: onSave)
                         .buttonStyle(CueScribbleButtonStyle(variant: .primary, isCompact: true, seed: CueTheme.seed(for: "save.\(title)")))
                         .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityLabel("Save \(title)")
+                        .transition(.opacity)
                 }
             }
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                value: showingSaved
+            )
         } label: {
             SettingLabel(title: title, detail: detail, detailTint: detailTint)
         }

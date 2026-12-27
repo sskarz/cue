@@ -121,7 +121,7 @@ final class AudioUpgradeTests: XCTestCase {
 
     func testSoundCuePlayerIncludesNewEarconCases() {
         let allCues = Set(SoundCuePlayer.Cue.allCases)
-        let expected: Set<SoundCuePlayer.Cue> = [.wake, .done, .confirm, .abort, .noted, .sleep, .tick, .error, .sessionClosed]
+        let expected: Set<SoundCuePlayer.Cue> = [.wake, .listening, .done, .confirm, .abort, .noted, .sleep, .tick, .action, .error, .sessionClosed]
         XCTAssertEqual(allCues, expected)
     }
 

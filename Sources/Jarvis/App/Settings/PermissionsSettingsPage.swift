@@ -10,6 +10,7 @@ struct PermissionsSettingsPage: View {
     @ObservedObject private var browserExtension = BrowserExtensionStatus.shared
 
     @State private var permissionRepairNote = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         SettingsForm(page: .permissions) {
@@ -97,16 +98,22 @@ struct PermissionsSettingsPage: View {
     private var browserExtensionRow: some View {
         let browsers = browserExtension.connectedBrowsers
         let connected = !browsers.isEmpty
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         return LabeledContent {
-            if connected {
-                SettingsStatusBadge(text: "Connected", systemImage: "checkmark", tint: .green)
-                    .accessibilityLabel("Browser extension connected")
-            } else {
-                Button("Get the Extension") {
-                    NSWorkspace.shared.open(BrowserExtensionLinks.getExtension)
+            Group {
+                if connected {
+                    SettingsStatusBadge(text: "Connected", systemImage: "checkmark", tint: .green)
+                        .accessibilityLabel("Browser extension connected")
+                        .transition(.opacity)
+                } else {
+                    Button("Get the Extension") {
+                        NSWorkspace.shared.open(BrowserExtensionLinks.getExtension)
+                    }
+                    .help("Opens the Cue extension for Chrome, Brave, Edge, Arc and Vivaldi")
+                    .transition(.opacity)
                 }
-                .help("Opens the Cue extension for Chrome, Brave, Edge, Arc and Vivaldi")
             }
+            .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduced), value: connected)
         } label: {
             HStack(spacing: 10) {
                 SettingsRowIcon(symbol: "puzzlepiece.extension.fill", tint: connected ? .green : .orange)
@@ -117,6 +124,7 @@ struct PermissionsSettingsPage: View {
                         : "Lets Cue use web pages through their buttons and fields, without moving your pointer."
                 )
             }
+            .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduced), value: connected)
         }
         .settingAnchor(SettingsIndex.browserExtension)
     }
@@ -142,31 +150,38 @@ struct PermissionsSettingsPage: View {
         entry: SettingsSearchEntry,
         action: @escaping () -> Void
     ) -> some View {
-        LabeledContent {
-            if granted {
-                HStack(spacing: 6) {
-                    SettingsStatusBadge(text: "Allowed", systemImage: "checkmark", tint: .green)
-                        .accessibilityLabel("\(title) allowed")
-                    Button {
-                        SettingsActions.openSystemSettings(pane)
-                    } label: {
-                        Image(systemName: "arrow.up.forward.app")
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
+        return LabeledContent {
+            Group {
+                if granted {
+                    HStack(spacing: 6) {
+                        SettingsStatusBadge(text: "Allowed", systemImage: "checkmark", tint: .green)
+                            .accessibilityLabel("\(title) allowed")
+                        Button {
+                            SettingsActions.openSystemSettings(pane)
+                        } label: {
+                            Image(systemName: "arrow.up.forward.app")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Open \(title) in System Settings")
+                        .accessibilityLabel("Open \(title) in System Settings")
                     }
-                    .buttonStyle(.borderless)
-                    .help("Open \(title) in System Settings")
-                    .accessibilityLabel("Open \(title) in System Settings")
+                    .transition(.opacity)
+                } else {
+                    Button(actionTitle, action: action)
+                        .buttonStyle(.borderedProminent)
+                        .help("Click to grant \(title)")
+                        .accessibilityLabel("Grant \(title) permission")
+                        .transition(.opacity)
                 }
-            } else {
-                Button(actionTitle, action: action)
-                    .buttonStyle(.borderedProminent)
-                    .help("Click to grant \(title)")
-                    .accessibilityLabel("Grant \(title) permission")
             }
+            .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduced), value: granted)
         } label: {
             HStack(spacing: 10) {
                 SettingsRowIcon(symbol: symbol, tint: granted ? .green : .orange)
                 SettingLabel(title: title, detail: detail, detailTint: detailTint)
             }
+            .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduced), value: granted)
         }
         .settingAnchor(entry)
     }

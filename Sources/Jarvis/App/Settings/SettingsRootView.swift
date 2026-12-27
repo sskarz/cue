@@ -245,10 +245,12 @@ private struct SidebarPageRow: View {
     let isSelected: Bool
     let action: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
 
     var body: some View {
         let dark = colorScheme == .dark
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         let ink = CueTheme.Swatches.ink.color(dark: dark)
         let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
         let accent = CueTheme.Swatches.accent.color(dark: dark)
@@ -270,6 +272,7 @@ private struct SidebarPageRow: View {
                     if isSelected {
                         CueTitleUnderline(height: 3.5, lineWidth: 2, seed: CueTheme.seed(for: "settings.nav.ul.\(page.rawValue)"))
                             .frame(maxWidth: 92)
+                            .transition(.opacity)
                     }
                 }
                 Spacer(minLength: 0)
@@ -285,6 +288,14 @@ private struct SidebarPageRow: View {
                         .overlay(shape.stroke(CueTheme.Swatches.inkFaint.color(dark: dark), lineWidth: 0.9))
                 }
             }
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.quickExit, reduceMotion: reduced),
+                value: isHovering
+            )
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced),
+                value: isSelected
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -299,10 +310,12 @@ private struct SidebarResultRow: View {
     let isSelected: Bool
     let action: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
 
     var body: some View {
         let dark = colorScheme == .dark
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         let ink = CueTheme.Swatches.ink.color(dark: dark)
         let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
         let accent = CueTheme.Swatches.accent.color(dark: dark)
@@ -334,6 +347,14 @@ private struct SidebarResultRow: View {
                     RoundedRectangle(cornerRadius: 7).fill(card.opacity(0.6))
                 }
             }
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.quickExit, reduceMotion: reduced),
+                value: isHovering
+            )
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced),
+                value: isSelected
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

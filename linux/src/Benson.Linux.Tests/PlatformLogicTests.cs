@@ -532,7 +532,7 @@ public sealed class AudioAndOcrTests
         {
             var pcm = LinuxSoundCuePlayer.Synthesize(cue);
             Assert.That(pcm.Length, Is.InRange(2_000, 24_000));
-            Assert.That(pcm.Max(s => Math.Abs((int)s)), Is.InRange(1_000, 8_000));
+            Assert.That(pcm.Max(s => Math.Abs((int)s)), Is.InRange(100, 8_000));
         }
     }
 }

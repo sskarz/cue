@@ -911,7 +911,7 @@ public sealed class HudOverlayManager : IDisposable
             double ringW = lw + 18;
             double ringH = lh + 16;
 
-            var skyBlue = WpfMedia.Color.FromRgb(99, 179, 255);
+            var skyBlue = WpfMedia.Color.FromRgb(201, 42, 42);
             var skyBrush = WpfHelpers.BrushOf(skyBlue);
             int seed = step.Id.GetHashCode();
 
@@ -1168,7 +1168,7 @@ public sealed class HudOverlayManager : IDisposable
             {
                 Width = 30,
                 Height = 30,
-                Fill = WpfHelpers.RgbF(0.28, 0.78, 1.0, 0.32) is var ac ? WpfHelpers.BrushOf(ac) : WpfHelpers.AccentBlueTintBrush,
+                Fill = WpfHelpers.RgbF(0.79, 0.16, 0.16, 0.16) is var ac ? WpfHelpers.BrushOf(ac) : WpfHelpers.AccentBlueTintBrush,
                 Margin = new Wpf.Thickness(-6, -4, 0, 0),
                 HorizontalAlignment = Wpf.HorizontalAlignment.Left,
                 VerticalAlignment = Wpf.VerticalAlignment.Top,
@@ -1180,7 +1180,7 @@ public sealed class HudOverlayManager : IDisposable
             {
                 Width = 30,
                 Height = 30,
-                Stroke = WpfHelpers.RgbF(0.36, 0.82, 1.0) is var rc ? WpfHelpers.BrushOf(rc) : WpfHelpers.AccentBlueBrush,
+                Stroke = WpfHelpers.RgbF(0.79, 0.16, 0.16) is var rc ? WpfHelpers.BrushOf(rc) : WpfHelpers.AccentBlueBrush,
                 StrokeThickness = 2.2,
                 Opacity = 0,
                 Margin = new Wpf.Thickness(-15, -15, 0, 0),
@@ -1203,8 +1203,8 @@ public sealed class HudOverlayManager : IDisposable
             var geom = WpfHelpers.Freeze(new WpfMedia.PathGeometry([fig]));
 
             var arrowGrad = new WpfMedia.LinearGradientBrush(
-                WpfHelpers.RgbF(0.34, 0.80, 1.0),
-                WpfHelpers.RgbF(0.14, 0.52, 0.98),
+                WpfHelpers.RgbF(0.08, 0.08, 0.08),
+                WpfHelpers.RgbF(0.08, 0.08, 0.08),
                 new Wpf.Point(0, 0),
                 new Wpf.Point(1, 1));
             WpfHelpers.Freeze(arrowGrad);

@@ -11,6 +11,9 @@ public extension Notification.Name {
 @MainActor
 public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem?
+    private var menuIconAnimation: Task<Void, Never>?
+    private var menuIconFrame = 0
+    private var menuIconKey = ""
     private var popover: NSPopover?
     private var cancellables: Set<AnyCancellable> = []
     private var memTimer: Task<Void, Never>?
@@ -31,6 +34,7 @@ public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopover
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
+        menuIconAnimation?.cancel()
         LocalClickServer.terminateForAppExit()
         BrowserBridge.shared.stop()
         // A relaunch for an update comes straight here, without `quitApp`.
@@ -697,6 +701,14 @@ public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopover
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         self.statusItem = item
+        menuIconAnimation = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, let self else { return }
+                self.menuIconFrame += 1
+                self.refreshAnimatedMenuIcon()
+            }
+        }
 
         let pop = NSPopover()
         pop.behavior = .transient
@@ -744,31 +756,8 @@ public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopover
     private func refreshMenuBarAppearance() {
         guard let button = statusItem?.button else { return }
         let state = AppState.shared
-        let symbolName: String?
-        switch state.phase {
-        case .sleeping:
-            if state.activeWatcherSummary != nil {
-                symbolName = "eye.circle.fill"
-            } else if state.micFailureNote != nil {
-                symbolName = "mic.slash.circle.fill"
-            } else if !state.isWakeListeningEnabled || state.isListeningPausedForLock || state.isMuted {
-                symbolName = "waveform.slash"
-            } else {
-                symbolName = state.isSessionAwake ? "waveform.circle.fill" : nil
-            }
-        case .listening: symbolName = "mic.circle.fill"
-        case .thinking: symbolName = "sparkles"
-        case .acting: symbolName = "cursorarrow.click.2"
-        case .confirming: symbolName = "exclamationmark.triangle.fill"
-        case .error: symbolName = "xmark.circle.fill"
-        }
-        // At rest it is Cue's own mark; every other state has its symbol.
-        let image = symbolName.map { NSImage(systemSymbolName: $0, accessibilityDescription: "Cue") } ?? BensonMark.menuBarImage
-        if let image {
-            image.isTemplate = true
-            button.image = image
-            button.imagePosition = .imageLeading
-        }
+        updateMenuIcon(force: true)
+        button.imagePosition = .imageLeading
         // A small arrow marks an available update without the user having to open Settings.
         button.title = state.availableUpdateTag == nil ? " Cue" : " Cue ↑"
         button.toolTip = Self.menuBarTooltip(
@@ -784,6 +773,92 @@ public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopover
                 : nil
         )
         button.setAccessibilityLabel(Self.menuBarAccessibilityLabel(phase: state.phase, listening: state.isWakeListeningEnabled))
+    }
+
+    private func refreshAnimatedMenuIcon() {
+        updateMenuIcon(force: false)
+    }
+
+    private func updateMenuIcon(force: Bool) {
+        guard let button = statusItem?.button else { return }
+        let state = AppState.shared
+        let iconState: String
+        switch state.phase {
+        case .sleeping:
+            if state.activeWatcherSummary != nil { iconState = "watching" }
+            else if state.micFailureNote != nil { iconState = "micfail" }
+            else if !state.isWakeListeningEnabled || state.isListeningPausedForLock || state.isMuted { iconState = "sleeping" }
+            else { iconState = state.isSessionAwake ? "openmic" : "resting" }
+        case .listening: iconState = "listening"
+        case .thinking: iconState = "thinking"
+        case .acting: iconState = "acting"
+        case .confirming: iconState = "confirming"
+        case .error: iconState = "error"
+        }
+        let frame = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : menuIconFrame
+        let animated: Bool
+        switch iconState {
+        case "resting": animated = frame > 0 && frame % 21 == 0
+        case "listening": animated = frame > 0 && frame % 6 >= 4
+        case "thinking": animated = frame > 0 && frame % 7 >= 5
+        case "acting": animated = frame > 0 && frame % 4 >= 2
+        case "confirming": animated = frame > 0 && frame % 8 >= 4
+        case "error": animated = frame > 0 && frame % 8 >= 6
+        default: animated = false
+        }
+        let key = "\(iconState):\(animated)"
+        guard force || key != menuIconKey else { return }
+        menuIconKey = key
+        button.image = Self.cueMenuBarImage(iconState, frame: frame)
+    }
+
+    /// A static template lets AppKit tint the mark for the current menu bar appearance.
+    /// Static poses also remain legible when Reduce Motion is enabled.
+    private static func cueMenuBarImage(_ state: String, frame: Int) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+            func line(_ points: [NSPoint], width: CGFloat = 1.3) {
+                let path = NSBezierPath(); path.lineWidth = width; path.lineCapStyle = .round; path.lineJoinStyle = .round
+                path.move(to: points[0]); for point in points.dropFirst() { path.line(to: point) }; path.stroke()
+            }
+            func dot(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+                NSBezierPath(ovalIn: NSRect(x: x, y: y, width: w, height: h)).fill()
+            }
+            let card = NSBezierPath(roundedRect: NSRect(x: 3, y: 2, width: 11, height: 14), xRadius: 2, yRadius: 2)
+            card.lineWidth = 1.4; card.stroke()
+            line([NSPoint(x: 3.6, y: 5), NSPoint(x: 13.4, y: 5)])
+            if state == "sleeping" || (state == "resting" && frame > 0 && frame % 21 == 0) {
+                line([NSPoint(x: 5.2, y: 10), NSPoint(x: 7.7, y: 10)])
+                line([NSPoint(x: 9.1, y: 10), NSPoint(x: 11.6, y: 10)])
+            } else {
+                dot(5.4, 8, 2.2, 3.3); dot(9.3, 8, 2.2, 3.3)
+            }
+            switch state {
+            case "openmic", "listening":
+                line([NSPoint(x: 15, y: 7), NSPoint(x: 16, y: 9), NSPoint(x: 15, y: 11)])
+                if state == "listening" && (frame == 0 || frame % 6 < 4) { line([NSPoint(x: 16.7, y: 5.5), NSPoint(x: 17.7, y: 9), NSPoint(x: 16.7, y: 12.5)], width: 1) }
+            case "thinking": dot(14, 4, 1.5, 1.5); if frame == 0 || frame % 7 < 5 { dot(16, 2, 2, 2) }
+            case "acting":
+                let expanded = frame > 0 && frame % 4 >= 2
+                let ring = NSBezierPath(ovalIn: expanded ? NSRect(x: 13.5, y: 11.5, width: 4, height: 4) : NSRect(x: 14, y: 12, width: 3, height: 3)); ring.lineWidth = 1.2; ring.stroke()
+                line([NSPoint(x: 0.6, y: 9), NSPoint(x: 2, y: 9)])
+            case "confirming":
+                line([NSPoint(x: 16, y: 3), NSPoint(x: 16, y: 6)])
+                if frame > 0 && frame % 8 >= 4 { dot(15, 6.8, 2, 2) } else { dot(15.3, 7, 1.4, 1.4) }
+            case "error":
+                let offset: CGFloat = frame > 0 && frame % 8 >= 6 ? 0.7 : 0
+                line([NSPoint(x: 15, y: 4 + offset), NSPoint(x: 16.5, y: 3 + offset), NSPoint(x: 17, y: 5 + offset), NSPoint(x: 15.8, y: 6 + offset)])
+                dot(15.2, 7 + offset, 1.3, 1.3)
+            case "micfail": line([NSPoint(x: 2, y: 16), NSPoint(x: 16, y: 2)], width: 1.5)
+            case "watching":
+                let ring = NSBezierPath(ovalIn: NSRect(x: 14, y: 3, width: 3, height: 3)); ring.lineWidth = 1; ring.stroke(); dot(15, 4, 1, 1)
+            default: break
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     /// Tooltip lines for the menu-bar item, most urgent first. Nil when there is nothing to say.
@@ -965,6 +1040,22 @@ public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopover
         observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { $0.resumeListeningAfterLock(retryIfStillLocked: true) }
         observe(local, Notification.Name.NSProcessInfoPowerStateDidChange) { $0.handlePowerStateChanged() }
         observe(local, ProcessInfo.thermalStateDidChangeNotification) { $0.handlePowerStateChanged() }
+
+        if SWMLiteConfig.isTelemetryEnabled {
+            let token = distributed.addObserver(
+                forName: Notification.Name("com.aere.cue.benchmarkCommand"),
+                object: nil,
+                queue: .main
+            ) { note in
+                let raw = (note.object as? String) ?? (note.userInfo?["command"] as? String) ?? ""
+                let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return }
+                Task { @MainActor in
+                    JarvisOrchestrator.shared.handleUserCommand(trimmed, fromOpenSession: false)
+                }
+            }
+            lockObservers.append(token)
+        }
     }
 
     private func pauseListeningForLock(reason: String) {

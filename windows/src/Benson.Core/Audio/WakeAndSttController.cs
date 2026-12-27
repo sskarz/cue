@@ -2192,7 +2192,7 @@ public sealed class WakeAndSttController : IReplyListener, IDisposable
         {
             events.Add(() =>
             {
-                if (_appState.EnableChimes) _cues.Play(SoundCue.Wake);
+                if (_appState.EnableChimes) _cues.Play(manualTrigger && !viaWakeWord ? SoundCue.Listening : SoundCue.Wake);
             });
         }
 
