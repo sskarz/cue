@@ -136,7 +136,7 @@ public sealed class ErrorPresentationTests
         Assert.That(or.RequestUri?.AbsoluteUri, Is.EqualTo("https://openrouter.ai/api/v1/key"));
         Assert.That(or.Headers.GetValues("Authorization").Single(), Is.EqualTo("Bearer sk-or-v1-test"));
         Assert.That(or.Headers.GetValues("X-Title").Single(), Is.EqualTo("Benson"));
-        Assert.That(or.Headers.GetValues("HTTP-Referer").Single(), Is.EqualTo("https://github.com/kenveroworks/benson"));
+        Assert.That(or.Headers.GetValues("HTTP-Referer").Single(), Is.EqualTo("https://github.com/sskarz/cue"));
 
         using var custom = ApiKeyValidator.BuildRequest(ApiKeyValidationTarget.Custom("https://api.example.com/v1/"), "k");
         Assert.That(custom, Is.Not.Null);

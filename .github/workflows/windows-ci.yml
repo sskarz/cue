@@ -65,15 +65,15 @@ jobs:
         shell: pwsh
         run: |
           $req = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
-          # Benson.exe is a windowed app: PowerShell waits for it and catches its answer only through a pipe.
-          $resp = $req | & .\dist\Benson-win-x64\Benson.exe --mcp | Out-String
+          # Cue.exe is a windowed app: PowerShell waits for it and catches its answer only through a pipe.
+          $resp = $req | & .\dist\Cue-win-x64\Cue.exe --mcp | Out-String
           Write-Host $resp
-          if ($resp -notmatch '"benson-windows"') { throw "Unexpected MCP response: $resp" }
+          if ($resp -notmatch '"cue-windows"') { throw "Unexpected MCP response: $resp" }
 
       - name: The reply voices speak (win-x64)
         shell: pwsh
         run: |
-          $said = & .\dist\Benson-win-x64\Benson.exe --voice-check | Out-String
+          $said = & .\dist\Cue-win-x64\Cue.exe --voice-check | Out-String
           Write-Host $said
           if ($said -notmatch 'voices: ok') { throw "The voices do not work in the finished app." }
 
@@ -85,5 +85,5 @@ jobs:
       - name: Upload Benson win-x64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Benson-win-x64
-          path: windows/dist/Benson-win-x64/
+          name: Cue-win-x64
+          path: windows/dist/Cue-win-x64/

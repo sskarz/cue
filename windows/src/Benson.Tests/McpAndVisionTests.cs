@@ -131,7 +131,7 @@ public sealed class McpAndVisionTests
 
         var init = JsonNode.Parse((await server.HandleJsonRpcRequestAsync("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"""))!)!;
         Assert.That(init["result"]!["protocolVersion"]!.GetValue<string>(), Is.EqualTo("2024-11-05"));
-        Assert.That(init["result"]!["serverInfo"]!["name"]!.GetValue<string>(), Is.EqualTo("benson-windows"));
+        Assert.That(init["result"]!["serverInfo"]!["name"]!.GetValue<string>(), Is.EqualTo("cue-windows"));
 
         var notif = await server.HandleJsonRpcRequestAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
         Assert.That(notif, Is.Null);

@@ -15,7 +15,7 @@ public static class OpenRouterCatalog
     /// <summary>DeepSeek V4.1 Flash of 14 December 2026. It takes pictures and calls tools.</summary>
     public const string DeepSeekFlashModel = "deepseek/deepseek-v4.1-flash-1214";
     public const string AppTitle = "Benson";
-    public const string AppReferer = "https://github.com/kenveroworks/benson";
+    public const string AppReferer = "https://github.com/sskarz/cue";
 
     private const int MaxCatalogBytes = 16 * 1024 * 1024;
     private static readonly Uri ModelsEndpointUri = new($"{BaseUrl}/models");

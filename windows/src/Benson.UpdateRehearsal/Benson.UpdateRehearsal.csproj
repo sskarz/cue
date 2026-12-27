@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>13</LangVersion>
     <RootNamespace>Benson.UpdateRehearsal</RootNamespace>
-    <AssemblyName>Benson</AssemblyName>
+    <AssemblyName>Cue</AssemblyName>
     <Version>1.0.0</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>

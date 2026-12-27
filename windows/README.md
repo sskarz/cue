@@ -28,7 +28,7 @@
   - **Microphone & lock-screen resilience:** Pick any input device in Settings; Benson prefers the built-in mic over Bluetooth headsets, holds open-mic handoff during speaker media playback, pauses on Windows lock/sleep and resumes on unlock/wake, and retries immediately if WASAPI capture drops.
   - **Windows Speech** hears everything when Earlybird assets are absent, and transcribes commands in a language the voice pack does not cover (Japanese, Chinese and others) when a Windows speech recognizer for it is installed.
   - **Local voice replies:** Two natural voices (Heart, American, and Fable, British, by Paradee) are bundled and run on this computer, with automatic fallback to Windows OneCore / SAPI TTS. Talk over a reply to interrupt it: Benson takes its own voice out of what the microphone hears, so no echo cancellation has to be set up.
-  - **Headless voice regression harness:** Run `Benson.exe --voice-regression` against the bundled `resources/Shared/` lexicon and corpus.
+  - **Headless voice regression harness:** Run `Cue.exe --voice-regression` against the bundled `resources/Shared/` lexicon and corpus.
 - **Accurate reading, clicking, and chat-safe typing:**
   - **Window text reader:** Reads visible text via UI Automation (`TextPattern`, `ValuePattern`, reading-order tree walk) with Browser CDP fallback and full Privacy Shield filtering.
   - **Richer UI Automation & OCR:** Tracks element focus/enabled/selected/expanded state, refreshes live element bounds before clicking, extracts Windows OCR text targets in logical screen coordinates, and runs tight-ROI checks for small toggles.
@@ -44,8 +44,8 @@
   - API keys are stored only in **Windows Credential Manager** (`CRED_TYPE_GENERIC` under `com.kenveroworks.benson.byok/*`).
   - OS-layer **SafetyGate** hard-blocks credential/DPAPI/SAM/SSH/AWS/self-tampering commands and UAC dialogs, confirms destructive actions (voice or button, 15s timeout), and includes instant controls (move mouse to pause, `"STOP"`, `Alt + Esc`, or `Esc × 2` when active).
 - **OS-layer controls & roadmap:** Move your mouse to pause with a **Resume** button, say **"sleep"** to end the open-mic window early, or stop immediately via **"stop"**, `Alt + Esc`, or `Esc × 2`. Dedicated local GUI models and real-time modes are on the roadmap.
-- **Built-in MCP server (`Benson.exe --mcp`):** Drive Windows safely over JSON-RPC 2.0 stdio (`2024-11-05`, `benson-windows`) from Claude Code, Cursor, or Codex using `benson_*` tools (legacy `jarvis_*` aliases remain accepted).
-- **One-shot runs (`Benson.exe --run "<task>" [--max-turns N] [--json] [--trace]`):** Carry out one instruction with the normal agent loop and no UI, with the key and model from `BENSON_API_KEY`, `BENSON_PROVIDER` and `BENSON_MODEL`. Steps that need a confirmation are left out, and a JSON summary (status, turns, actions, time, cost) is printed. Shared with the Linux app; see the [Linux README](../linux/README.md#one-shot-runs---run) for the details.
+- **Built-in MCP server (`Cue.exe --mcp`):** Drive Windows safely over JSON-RPC 2.0 stdio (`2024-11-05`, `cue-windows`) from Claude Code, Cursor, or Codex using `benson_*` tools (legacy `jarvis_*` aliases remain accepted).
+- **One-shot runs (`Cue.exe --run "<task>" [--max-turns N] [--json] [--trace]`):** Carry out one instruction with the normal agent loop and no UI, with the key and model from `BENSON_API_KEY`, `BENSON_PROVIDER` and `BENSON_MODEL`. Steps that need a confirmation are left out, and a JSON summary (status, turns, actions, time, cost) is printed. Shared with the Linux app; see the [Linux README](../linux/README.md#one-shot-runs---run) for the details.
 
 ## Keyboard Shortcuts (Windows)
 
@@ -57,7 +57,7 @@
 
 ## Build & Run (Windows 10/11)
 
-Requires [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) on Windows 10 (19041+) or Windows 11 to build from source. Prebuilt self-contained `win-x64` and `win-arm64` release zips (with `SHA256SUMS.txt`) are also attached on [GitHub Releases](https://github.com/kenveroworks/benson/releases/latest).
+Requires [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) on Windows 10 (19041+) or Windows 11 to build from source. Prebuilt self-contained `win-x64` and `win-arm64` release zips (with `SHA256SUMS.txt`) are also attached on [GitHub Releases](https://github.com/sskarz/cue/releases/latest).
 
 Run these from the `windows/` folder:
 
@@ -71,11 +71,11 @@ dotnet run --project src/Benson.Windows/Benson.Windows.csproj -- --voice-regress
 # Optional: compile native Darian TTS helpers at a pinned 40-char commit SHA (requires C++17 toolchain or CMake)
 ./scripts/build_darian.ps1 -CommitSha <40-char-commit-sha>
 
-# Build single-file self-contained Benson.exe (win-x64 or win-arm64)
+# Build single-file self-contained Cue.exe (win-x64 or win-arm64)
 ./scripts/build.ps1 -Runtime win-x64
 
 # Run
-.\dist\Benson-win-x64\Benson.exe
+.\dist\Cue-win-x64\Cue.exe
 ```
 
 ## Architecture

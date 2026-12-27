@@ -111,6 +111,7 @@ public sealed class SecurityAndPrivacyTests
         Assert.That(PrivacyAppPolicy.IsSystemSecurityOrSelf("consent.exe"), Is.True);
         Assert.That(PrivacyAppPolicy.IsSystemSecurityOrSelf("CredentialUIBroker"), Is.True);
         Assert.That(PrivacyAppPolicy.IsSystemSecurityOrSelf("Benson.exe"), Is.True);
+        Assert.That(PrivacyAppPolicy.IsSystemSecurityOrSelf("Cue.exe"), Is.True);
         Assert.That(PrivacyAppPolicy.IsSystemSecurityOrSelf("notepad.exe"), Is.False);
         Assert.That(PrivacyAppPolicy.IsPrivacyBlocked("1Password", "1Password.exe", excluded), Is.True);
         Assert.That(PrivacyAppPolicy.IsPrivacyBlocked("Bitwarden", "Bitwarden.exe", excluded), Is.True);

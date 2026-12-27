@@ -48,7 +48,7 @@ public static class UpdateTrust
 public sealed record UpdateFile(string Platform, string Name, Uri Url, long Size, string Sha256);
 
 /// <summary>
-/// The signed description of a release (benson-update.json, attached to every GitHub release): its version, and the
+/// The signed description of a release (cue-update.json, attached to every GitHub release): its version, and the
 /// address, size and SHA-256 of each archive. The file holds the manifest and its Ed25519 signature side by side, so
 /// the two can never come from different releases.
 /// </summary>
@@ -93,7 +93,7 @@ public sealed record UpdateManifest(string Version, IReadOnlyList<UpdateFile> Fi
         {
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
-            if (root.GetProperty("product").GetString() != "Benson" || root.GetProperty("format").GetInt32() != 1)
+            if (root.GetProperty("product").GetString() != "Cue" || root.GetProperty("format").GetInt32() != 1)
                 throw new UpdateRefusedException("The update manifest is not for this app.");
             string version = root.GetProperty("version").GetString() ?? string.Empty;
             if (UpdateChecker.ParseVersion(version) is null || version[0] is 'v' or 'V')

@@ -7,9 +7,9 @@
     <LangVersion>13</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>Benson.Linux</RootNamespace>
-    <AssemblyName>Benson</AssemblyName>
+    <AssemblyName>Cue</AssemblyName>
     <Version>1.1.1</Version>
-    <Product>Benson</Product>
+    <Product>Cue</Product>
     <Company>Kenvero Works</Company>
     <Description>Linux voice and vision desktop agent</Description>
     <Deterministic>true</Deterministic>

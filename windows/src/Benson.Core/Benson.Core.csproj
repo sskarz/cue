@@ -16,7 +16,7 @@
        point an installed copy at another key. Only the update rehearsal builds with other values. -->
   <PropertyGroup>
     <BensonUpdatePublicKeyFile Condition="'$(BensonUpdatePublicKeyFile)' == ''">$(MSBuildThisFileDirectory)../../../Resources/update-public-key.txt</BensonUpdatePublicKeyFile>
-    <BensonUpdateManifestUrl Condition="'$(BensonUpdateManifestUrl)' == ''">https://github.com/kenveroworks/benson/releases/latest/download/benson-update.json</BensonUpdateManifestUrl>
+    <BensonUpdateManifestUrl Condition="'$(BensonUpdateManifestUrl)' == ''">https://github.com/sskarz/cue/releases/latest/download/cue-update.json</BensonUpdateManifestUrl>
   </PropertyGroup>
 
   <ItemGroup>

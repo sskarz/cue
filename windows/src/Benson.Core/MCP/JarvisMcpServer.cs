@@ -20,7 +20,7 @@ namespace Benson.Core.MCP;
 public sealed class JarvisMcpServer
 {
     public const string ProtocolVersion = "2024-11-05";
-    public static string ServerName => HostPlatform.IsLinux ? "benson-linux" : "benson-windows";
+    public static string ServerName => HostPlatform.IsLinux ? "cue-linux" : "cue-windows";
 
     private static string AxTreeName => HostPlatform.IsLinux ? "AT-SPI accessibility" : "UI Automation";
     public const string FallbackServerVersion = "0.5.8";
@@ -172,7 +172,7 @@ public sealed class JarvisMcpServer
             if (string.IsNullOrWhiteSpace(path))
                 path = HostPlatform.IsLinux
                     ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "benson")
-                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Benson", "Benson.exe");
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Cue", "Cue.exe");
         }
         var root = new JsonObject
         {

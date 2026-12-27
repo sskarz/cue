@@ -1,6 +1,6 @@
 // Makes the two files that installed copies of Benson read to find a new release:
 //   appcast.xml         the Mac app (Sparkle)
-//   benson-update.json  the Windows and Linux apps
+//   cue-update.json  the Windows and Linux apps
 // Both are signed with the same Ed25519 key, and so is the Mac archive. See docs/auto-updates.md.
 // Needs only Node, so it runs on any system.
 //
@@ -120,11 +120,11 @@ function make() {
 
   // The Windows and Linux apps.
   const files = ['win-x64.zip', 'win-arm64.zip', 'linux-x64.tar.gz', 'linux-arm64.tar.gz'].map((ending) => {
-    const { name, data, sha256 } = archive(folder, `Benson-v${version}-${ending}`);
+    const { name, data, sha256 } = archive(folder, `Cue-v${version}-${ending}`);
     return { name, platform: ending.slice(0, ending.indexOf('.')), sha256, size: data.length, url: `${base}/${name}` };
   });
-  const manifest = Buffer.from(JSON.stringify({ files, format: 1, product: 'Benson', version }));
-  const manifestPath = join(out, 'benson-update.json');
+  const manifest = Buffer.from(JSON.stringify({ files, format: 1, product: 'Cue', version }));
+  const manifestPath = join(out, 'cue-update.json');
   writeFileSync(manifestPath, JSON.stringify({ manifest: manifest.toString('base64'), signature: sign(null, manifest, secret).toString('base64') }));
 
   // Read everything back, and check it with nothing but the public key that installed copies have.
@@ -136,7 +136,7 @@ function make() {
     || !verify(null, Buffer.from(written.manifest, 'base64'), reader, Buffer.from(written.signature, 'base64'))) {
     throw new Error('A signature did not check out against the public key. Nothing was published.');
   }
-  console.log(`Signed appcast.xml and benson-update.json for ${version}, and checked them against the public key.`);
+  console.log(`Signed appcast.xml and cue-update.json for ${version}, and checked them against the public key.`);
 }
 
 try {

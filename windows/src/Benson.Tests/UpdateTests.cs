@@ -54,7 +54,7 @@ internal sealed class UpdateLab : IDisposable
         return JsonSerializer.SerializeToUtf8Bytes(new { manifest = message, signature });
     }
 
-    public static string ManifestText(string version, byte[] archive, string name = "Benson.tar.gz", string platform = Platform, string? sha256 = null, long? size = null, string baseUrl = BaseUrl, string product = "Benson") =>
+    public static string ManifestText(string version, byte[] archive, string name = "Cue.tar.gz", string platform = Platform, string? sha256 = null, long? size = null, string baseUrl = BaseUrl, string product = "Cue") =>
         JsonSerializer.Serialize(new
         {
             format = 1,
@@ -66,7 +66,7 @@ internal sealed class UpdateLab : IDisposable
     public byte[] Manifest(string version, byte[] archive) => Sign(ManifestText(version, archive));
 
     /// <summary>A release the way release.yml packs the Linux one: a folder around everything.</summary>
-    public static byte[] TarGz(params (string Name, string Text)[] files) => TarGz("Benson-v9/", files);
+    public static byte[] TarGz(params (string Name, string Text)[] files) => TarGz("Cue-v9/", files);
 
     public static byte[] TarGz(string folder, (string Name, string Text)[] files, Action<TarWriter>? more = null)
     {
@@ -205,7 +205,7 @@ public class UpdateManifestTests
         Refused(UpdateLab.ManifestText("latest", [1]));
         Refused(UpdateLab.ManifestText("0.6.0-beta.1", [1]));
         Refused(UpdateLab.ManifestText("0.6.0", [1], baseUrl: "http://example.test/"));
-        Refused(UpdateLab.ManifestText("0.6.0", [1], name: "../Benson.tar.gz"));
+        Refused(UpdateLab.ManifestText("0.6.0", [1], name: "../Cue.tar.gz"));
         Refused(UpdateLab.ManifestText("0.6.0", [1], size: 0));
         Refused("{}");
         Refused("[]");
@@ -245,15 +245,15 @@ public class UpdateInstallerTests
     [Test]
     public void UnpacksTheWindowsZip()
     {
-        var archive = UpdateLab.Zip(("Benson.exe", "new program"), ("Resources\\words.json", "new words"));
-        File.WriteAllText(Path.Combine(_lab.Install, "Benson.exe"), "old program");
+        var archive = UpdateLab.Zip(("Cue.exe", "new program"), ("Resources\\words.json", "new words"));
+        File.WriteAllText(Path.Combine(_lab.Install, "Cue.exe"), "old program");
         var installer = new UpdateInstaller(_lab.Install, windows: true);
         installer.CreateWorkFolder();
         File.WriteAllBytes(installer.DownloadPath, archive);
-        installer.Stage(_lab.Sign(UpdateLab.ManifestText("0.6.0", archive, "Benson.zip", "win-x64")), installer.ExecutablePath);
+        installer.Stage(_lab.Sign(UpdateLab.ManifestText("0.6.0", archive, "Cue.zip", "win-x64")), installer.ExecutablePath);
         Assert.That(installer.Prepare(_lab.PublicKey, "0.5.12", "win-x64"), Is.EqualTo("0.6.0"));
         installer.Swap("0.5.12", "0.6.0");
-        Assert.That(_lab.Read("Benson.exe"), Is.EqualTo("new program"));
+        Assert.That(_lab.Read("Cue.exe"), Is.EqualTo("new program"));
         Assert.That(_lab.Read("Resources/words.json"), Is.EqualTo("new words"));
     }
 
@@ -449,19 +449,19 @@ public class UpdateInstallerTests
         string? WhyNot(string? path, bool windows = false, bool single = true, bool writable = true, string? variable = null) =>
             InstallLocation.WhyNot(path, windows, single, v => v == variable ? "set" : null, _ => writable);
 
-        Assert.That(WhyNot("/home/u/.local/lib/benson/Benson"), Is.Null);
-        Assert.That(WhyNot("/usr/local/lib/benson/Benson"), Is.Null);
-        Assert.That(WhyNot("/usr/lib/benson/Benson"), Does.Contain("package manager"));
-        Assert.That(WhyNot("/nix/store/abc-benson/Benson"), Does.Contain("package manager"));
-        Assert.That(WhyNot("/tmp/.mount_x/Benson", variable: "APPIMAGE"), Does.Contain("package manager"));
-        Assert.That(WhyNot("/opt/benson/Benson", writable: false), Does.Contain("read-only"));
+        Assert.That(WhyNot("/home/u/.local/lib/benson/Cue"), Is.Null);
+        Assert.That(WhyNot("/usr/local/lib/benson/Cue"), Is.Null);
+        Assert.That(WhyNot("/usr/lib/benson/Cue"), Does.Contain("package manager"));
+        Assert.That(WhyNot("/nix/store/abc-benson/Cue"), Does.Contain("package manager"));
+        Assert.That(WhyNot("/tmp/.mount_x/Cue", variable: "APPIMAGE"), Does.Contain("package manager"));
+        Assert.That(WhyNot("/opt/benson/Cue", writable: false), Does.Contain("read-only"));
         Assert.That(WhyNot("/home/u/benson/benson-old"), Does.Contain("renamed"));
         Assert.That(WhyNot("/usr/bin/dotnet", single: false), Does.Contain("development"));
         Assert.That(WhyNot(null), Does.Contain("development"));
-        Assert.That(WhyNot(@"C:\Tools\Benson\Benson.exe", windows: true), Is.Null);
-        Assert.That(WhyNot(@"C:\Program Files\WindowsApps\Benson_1\Benson.exe", windows: true), Does.Contain("package manager"));
-        Assert.That(WhyNot(@"C:\Users\u\scoop\apps\benson\current\Benson.exe", windows: true), Does.Contain("package manager"));
-        Assert.That(WhyNot(@"C:\Program Files\Benson\Benson.exe", windows: true, writable: false), Does.Contain("read-only"));
+        Assert.That(WhyNot(@"C:\Tools\Benson\Cue.exe", windows: true), Is.Null);
+        Assert.That(WhyNot(@"C:\Program Files\WindowsApps\Benson_1\Cue.exe", windows: true), Does.Contain("package manager"));
+        Assert.That(WhyNot(@"C:\Users\u\scoop\apps\benson\current\Cue.exe", windows: true), Does.Contain("package manager"));
+        Assert.That(WhyNot(@"C:\Program Files\Benson\Cue.exe", windows: true, writable: false), Does.Contain("read-only"));
 
         Assert.That(InstallLocation.CanWrite(_lab.Install), Is.True);
         Assert.That(InstallLocation.CanWrite(Path.Combine(_lab.Executable, "not-a-folder")), Is.False);
@@ -540,7 +540,7 @@ public class AutoUpdaterTests
         _now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
         // Something was said, so a restart would cost the conversation.
         _activity = new UpdateActivity(new KeyboardAbortActivity(JarvisPhase.Sleeping), HasConversation: true);
-        _web["https://api.github.com/repos/kenveroworks/benson/releases/latest"] = "{\"tag_name\":\"v0.6.0\"}"u8.ToArray();
+        _web["https://api.github.com/repos/sskarz/cue/releases/latest"] = "{\"tag_name\":\"v0.6.0\"}"u8.ToArray();
     }
 
     [TearDown] public void TearDown() => _lab.Dispose();
@@ -558,7 +558,7 @@ public class AutoUpdaterTests
     private void Publish(string version, byte[]? archive = null, byte[]? manifest = null)
     {
         archive ??= UpdateLab.TarGz(UpdateLab.NewFiles);
-        _web[UpdateLab.BaseUrl + "Benson.tar.gz"] = archive;
+        _web[UpdateLab.BaseUrl + "Cue.tar.gz"] = archive;
         _web[UpdateLab.BaseUrl + "manifest"] = manifest ?? _lab.Manifest(version, archive);
     }
 
@@ -702,7 +702,7 @@ public class AutoUpdaterTests
     public async Task ADownloadThatStopsHalfwayDoesNotKeepSayingDownloading()
     {
         Publish("0.6.0");
-        _web.Remove(UpdateLab.BaseUrl + "Benson.tar.gz");
+        _web.Remove(UpdateLab.BaseUrl + "Cue.tar.gz");
         using var updater = NewUpdater();
         await Run(updater, TimeSpan.FromMinutes(1));
         Assert.That(_state.UpdateStatus.State, Is.EqualTo(UpdateState.Idle));

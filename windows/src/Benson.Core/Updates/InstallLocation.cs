@@ -6,7 +6,7 @@ public static class InstallLocation
     private static readonly string[] LinuxPackageRoots = ["/usr/", "/nix/", "/gnu/", "/snap/", "/app/", "/var/lib/"];
     private static readonly string[] WindowsPackageFolders = ["\\windowsapps\\", "\\scoop\\apps\\", "\\winget\\packages\\", "\\chocolatey\\"];
 
-    public static string ExecutableName(bool windows) => windows ? "Benson.exe" : "Benson";
+    public static string ExecutableName(bool windows) => windows ? "Cue.exe" : "Cue";
 
     /// <summary>
     /// Why this copy cannot update itself, or null when it can. Copies that a package manager looks after are left

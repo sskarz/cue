@@ -13,14 +13,14 @@
     <LangVersion>13</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>Benson.Windows</RootNamespace>
-    <AssemblyName>Benson</AssemblyName>
+    <AssemblyName>Cue</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF host uses custom Main without WinForms ApplicationConfiguration.Initialize(); PerMonitorV2 is declared in app.manifest. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <ApplicationIcon Condition="Exists('../../resources/AppIcon.ico')">../../resources/AppIcon.ico</ApplicationIcon>
     <StartupObject>Benson.Windows.Program</StartupObject>
     <Version>1.1.1</Version>
-    <Product>Benson</Product>
+    <Product>Cue</Product>
     <Company>Kenvero Works</Company>
     <Description>Native Windows voice and vision desktop agent</Description>
     <Deterministic>true</Deterministic>

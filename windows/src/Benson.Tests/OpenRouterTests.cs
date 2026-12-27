@@ -62,7 +62,7 @@ public sealed class OpenRouterTests
         Assert.That(OpenRouterCatalog.BaseUrl, Is.EqualTo("https://openrouter.ai/api/v1"));
         Assert.That(OpenRouterCatalog.DefaultModel, Is.EqualTo("anthropic/claude-haiku-5.5"));
         Assert.That(OpenRouterCatalog.AppTitle, Is.EqualTo("Benson"));
-        Assert.That(OpenRouterCatalog.AppReferer, Is.EqualTo("https://github.com/kenveroworks/benson"));
+        Assert.That(OpenRouterCatalog.AppReferer, Is.EqualTo("https://github.com/sskarz/cue"));
 
         Assert.That(OpenRouterCatalog.UsesAnthropicMessagesApi("anthropic/claude-haiku-5.5"), Is.True);
         Assert.That(OpenRouterCatalog.UsesAnthropicMessagesApi("  ANTHROPIC/claude-sonnet-5.5  "), Is.True);
@@ -99,7 +99,7 @@ public sealed class OpenRouterTests
         Assert.That(req.Headers.Contains("Authorization"), Is.False);
         Assert.That(req.Headers.Contains("x-api-key"), Is.False);
         Assert.That(req.Headers.GetValues("X-Title").Single(), Is.EqualTo("Benson"));
-        Assert.That(req.Headers.GetValues("HTTP-Referer").Single(), Is.EqualTo("https://github.com/kenveroworks/benson"));
+        Assert.That(req.Headers.GetValues("HTTP-Referer").Single(), Is.EqualTo("https://github.com/sskarz/cue"));
     }
 
     [Test]
@@ -133,7 +133,7 @@ public sealed class OpenRouterTests
         Assert.That(orReq.Headers.Contains("x-api-key"), Is.False);
         Assert.That(orReq.Headers.GetValues("anthropic-version").Single(), Is.EqualTo("2023-06-01"));
         Assert.That(orReq.Headers.GetValues("X-Title").Single(), Is.EqualTo("Benson"));
-        Assert.That(orReq.Headers.GetValues("HTTP-Referer").Single(), Is.EqualTo("https://github.com/kenveroworks/benson"));
+        Assert.That(orReq.Headers.GetValues("HTTP-Referer").Single(), Is.EqualTo("https://github.com/sskarz/cue"));
 
         string orBody = orReq.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
         using (var doc = JsonDocument.Parse(orBody))
@@ -180,7 +180,7 @@ public sealed class OpenRouterTests
         using var req = CustomOpenAIClient.BuildHttpRequest(payload, uri!, acceptSse: true);
         Assert.That(req.Headers.GetValues("Authorization").Single(), Is.EqualTo("Bearer sk-or-v1-test"));
         Assert.That(req.Headers.GetValues("X-Title").Single(), Is.EqualTo("Benson"));
-        Assert.That(req.Headers.GetValues("HTTP-Referer").Single(), Is.EqualTo("https://github.com/kenveroworks/benson"));
+        Assert.That(req.Headers.GetValues("HTTP-Referer").Single(), Is.EqualTo("https://github.com/sskarz/cue"));
     }
 
     private static JsonElement ChatRequest(string model, ReasoningEffortLevel effort, string baseUrl = OpenRouterCatalog.BaseUrl)

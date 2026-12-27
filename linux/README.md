@@ -25,11 +25,11 @@ Needs a 64-bit x86 or ARM PC with a glibc distribution such as Ubuntu 22.04 or l
 
 Benson asks during setup whether it may update itself after this. On Wayland it does so only when you quit or press **Restart to update**, because a restart could make your desktop ask for screen access again.
 
-1. Download `Benson-…-linux-x64.tar.gz` from [Releases](https://github.com/kenveroworks/benson/releases/latest) (`linux-arm64` on an ARM PC).
+1. Download `Cue-…-linux-x64.tar.gz` from [Releases](https://github.com/sskarz/cue/releases/latest) (`linux-arm64` on an ARM PC).
 2. Unpack it and install for your user (no root needed):
    ```bash
-   tar -xzf Benson-*-linux-x64.tar.gz
-   cd Benson-*-linux-x64
+   tar -xzf Cue-*-linux-x64.tar.gz
+   cd Cue-*-linux-x64
    ./install.sh
    ```
    This puts Benson in `~/.local/lib/benson`, adds the `benson` command to `~/.local/bin` and an entry to your app menu. You can also run `./Benson` straight from the folder. `./install.sh --uninstall` removes it again.
@@ -61,7 +61,7 @@ Benson asks during setup whether it may update itself after this. On Wayland it 
 - **Instant local commands:** opening and closing apps (from your installed `.desktop` files, including Flatpak and Snap), websites, tabs, window tiling (X11), dark mode (GNOME, KDE), media keys, reminders, screen recording and undo.
 - **Private by default:** password managers and keyring apps are left out of screenshots and the accessibility tree, password fields are masked, and apps or commands Benson starts never inherit its keys. Shell commands run in a clean environment.
 - **Listening pauses** while the screen is locked or the computer sleeps.
-- **MCP server:** `benson --mcp` gives Claude Code, Cursor or Codex Benson's privacy-shielded eyes and hands over stdio (`benson-linux`, `benson_*` tools).
+- **MCP server:** `benson --mcp` gives Claude Code, Cursor or Codex Benson's privacy-shielded eyes and hands over stdio (`cue-linux`, `benson_*` tools).
 
 ## Shortcuts
 
@@ -102,7 +102,7 @@ benson --run "Open the Downloads folder and rename report.pdf to q4.pdf" --max-t
 - Exit code 0 means the task completed; 1 means it did not; 2 means a usage or configuration problem.
 - The run uses fresh settings in a temporary folder, so it never reads or changes your own settings, and the key is never written or logged. `--timeout SECONDS` caps the run (default 1800).
 
-The Windows app takes the same flags (`Benson.exe --run ...`).
+The Windows app takes the same flags (`Cue.exe --run ...`).
 
 ## Build from source
 
@@ -111,10 +111,10 @@ Requires the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0). Fro
 ```bash
 dotnet test src/Benson.Linux.Tests/Benson.Linux.Tests.csproj   # also runs on macOS and Windows
 ./scripts/build.sh linux-x64                                     # or linux-arm64
-./dist/Benson-linux-x64/Benson
+./dist/Cue-linux-x64/Benson
 ```
 
-`./scripts/ci/run_smoke.sh dist/Benson-linux-x64/Benson` runs the CI smoke test (needs `xvfb`, `openbox`, `xdotool`, `python3-gi`, `at-spi2-core` and `gnome-keyring`).
+`./scripts/ci/run_smoke.sh dist/Cue-linux-x64/Benson` runs the CI smoke test (needs `xvfb`, `openbox`, `xdotool`, `python3-gi`, `at-spi2-core` and `gnome-keyring`).
 
 ## Architecture
 

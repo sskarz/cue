@@ -66,13 +66,13 @@ jobs:
       - name: Smoke-test MCP initialize over stdio (no display)
         run: |
           set -euo pipefail
-          RESP="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | env -u DISPLAY -u WAYLAND_DISPLAY timeout 60 dist/Benson-linux-x64/Benson --mcp)"
+          RESP="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | env -u DISPLAY -u WAYLAND_DISPLAY timeout 60 dist/Cue-linux-x64/Cue --mcp)"
           echo "$RESP"
-          printf '%s' "$RESP" | grep -q '"benson-linux"'
-          dist/Benson-linux-x64/Benson --version
+          printf '%s' "$RESP" | grep -q '"cue-linux"'
+          dist/Cue-linux-x64/Cue --version
 
       - name: The reply voices speak (linux-x64)
-        run: env -u DISPLAY -u WAYLAND_DISPLAY timeout 120 dist/Benson-linux-x64/Benson --voice-check
+        run: env -u DISPLAY -u WAYLAND_DISPLAY timeout 120 dist/Cue-linux-x64/Cue --voice-check
 
       # An old copy really becomes a new one here, and tampered, crashing and unusable updates are turned away. The second
       # line does the swap with the real app.
@@ -93,7 +93,7 @@ jobs:
       # Under Xvfb: capture, pointer, frontmost window, AT-SPI tree, typing into a GTK field and pressing
       # its button, the keyring, the GStreamer capture bindings, the MCP server and the desktop app.
       - name: Platform smoke test (Xvfb)
-        run: ./scripts/ci/run_smoke.sh dist/Benson-linux-x64/Benson smoke-out
+        run: ./scripts/ci/run_smoke.sh dist/Cue-linux-x64/Cue smoke-out
 
       - name: Upload smoke-test output
         if: always()
@@ -106,5 +106,5 @@ jobs:
       - name: Upload Benson linux-x64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Benson-linux-x64
-          path: linux/dist/Benson-linux-x64/
+          name: Cue-linux-x64
+          path: linux/dist/Cue-linux-x64/

@@ -2134,7 +2134,7 @@ public sealed class SettingsWindow : Wpf.Window, IDisposable
         mcpRow.ColumnDefinitions.Add(new WpfControls.ColumnDefinition { Width = new Wpf.GridLength(1, Wpf.GridUnitType.Star) });
         mcpRow.ColumnDefinitions.Add(new WpfControls.ColumnDefinition { Width = Wpf.GridLength.Auto });
         var mcpTextStack = new WpfControls.StackPanel { Orientation = WpfControls.Orientation.Vertical };
-        mcpTextStack.Children.Add(new WpfControls.TextBlock { Text = "MCP Server (Benson.exe --mcp)", FontSize = 12 });
+        mcpTextStack.Children.Add(new WpfControls.TextBlock { Text = "MCP Server (Cue.exe --mcp)", FontSize = 12 });
         mcpTextStack.Children.Add(new WpfControls.TextBlock { Text = "Drive Benson safely from Claude Code, Cursor, or Codex", FontSize = 10, Foreground = WpfHelpers.TextMutedBrush });
         WpfControls.Button? localCopyBtn = null;
         copyMcpBtn = WpfHelpers.MakeModernButton("Copy Config", () =>

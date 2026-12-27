@@ -17,7 +17,7 @@ try {
         dotnet test src/Benson.Tests/Benson.Tests.csproj -c $Configuration --nologo
     }
 
-    $OutDir = Join-Path $Root "dist/Benson-$Runtime"
+    $OutDir = Join-Path $Root "dist/Cue-$Runtime"
     if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }
 
     if ([string]::IsNullOrWhiteSpace($Version) -and $env:GITHUB_REF_NAME -match '^v(\d+\.\d+(?:\.\d+)?)$') {
@@ -43,8 +43,8 @@ try {
         -o $OutDir `
         --nologo
 
-    Write-Host "Built: $OutDir\Benson.exe" -ForegroundColor Green
-    Get-Item (Join-Path $OutDir "Benson.exe") | Select-Object Name, @{N="MB";E={[math]::Round($_.Length/1MB,2)}}
+    Write-Host "Built: $OutDir\Cue.exe" -ForegroundColor Green
+    Get-Item (Join-Path $OutDir "Cue.exe") | Select-Object Name, @{N="MB";E={[math]::Round($_.Length/1MB,2)}}
 }
 finally {
     Pop-Location

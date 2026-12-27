@@ -50,8 +50,8 @@ INIT='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
 LIST='{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
 SHOT='{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"benson_screenshot","arguments":{}}}'
 printf '%s\n%s\n%s\n' "$INIT" "$LIST" "$SHOT" | timeout 60 "$BENSON" --mcp > "$OUT/mcp.out" 2> "$OUT/mcp.err"
-grep -q '"benson-linux"' "$OUT/mcp.out"
-check $? "MCP initialize names benson-linux"
+grep -q '"cue-linux"' "$OUT/mcp.out"
+check $? "MCP initialize names cue-linux"
 grep -q '"benson_click"' "$OUT/mcp.out"
 check $? "MCP tools/list"
 grep -q '"image/jpeg"' "$OUT/mcp.out"

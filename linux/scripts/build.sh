@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a self-contained Benson for Linux into linux/dist/Benson-<rid>/.
+# Builds a self-contained Benson for Linux into linux/dist/Cue-<rid>/.
 #   ./scripts/build.sh [linux-x64|linux-arm64] [--skip-tests]
 # The version comes from GITHUB_REF_NAME when it is a v* tag (as in the release workflow),
 # otherwise from the project file.
@@ -24,7 +24,7 @@ if [[ "${GITHUB_REF_NAME:-}" =~ ^v([0-9]+\.[0-9]+(\.[0-9]+)?)$ ]]; then
   VERSION_ARGS+=("-p:Version=${BASH_REMATCH[1]}")
 fi
 
-OUT="$ROOT/dist/Benson-$RID"
+OUT="$ROOT/dist/Cue-$RID"
 rm -rf "$OUT"
 dotnet publish src/Benson.Linux/Benson.Linux.csproj \
   -c Release \
@@ -40,6 +40,6 @@ dotnet publish src/Benson.Linux/Benson.Linux.csproj \
   --nologo
 
 cp "$ROOT/scripts/install.sh" "$OUT/install.sh"
-chmod +x "$OUT/Benson" "$OUT/install.sh"
-echo "Built: $OUT/Benson"
+chmod +x "$OUT/Cue" "$OUT/install.sh"
+echo "Built: $OUT/Cue"
 du -sh "$OUT"

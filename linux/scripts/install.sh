@@ -21,7 +21,7 @@ if [ "${1:-}" = "--uninstall" ]; then
   exit 0
 fi
 
-if [ ! -x "$SRC/Benson" ]; then
+if [ ! -x "$SRC/Cue" ]; then
   echo "Run this script from the unpacked Benson folder." >&2
   exit 1
 fi
@@ -31,7 +31,7 @@ mkdir -p "$LIB" "$BIN" "$APPS" "$ICONS"
 rm -rf "$LIB"/* "$LIB/.update"
 cp -R "$SRC"/. "$LIB"/
 rm -f "$LIB/install.sh"
-ln -sf "$LIB/Benson" "$BIN/benson"
+ln -sf "$LIB/Cue" "$BIN/benson"
 cp "$LIB/Resources/benson.png" "$ICONS/benson.png"
 
 cat > "$APPS/benson.desktop" <<DESKTOP
@@ -40,7 +40,7 @@ Type=Application
 Name=Benson
 GenericName=Desktop agent
 Comment=Tell it what you want; it looks at your screen, then clicks and types to get it done
-Exec="$LIB/Benson"
+Exec="$LIB/Cue"
 Icon=benson
 Terminal=false
 Categories=Utility;Accessibility;

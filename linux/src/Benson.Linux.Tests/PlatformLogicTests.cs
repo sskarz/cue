@@ -360,7 +360,7 @@ public sealed class SessionTests
     [Test]
     public void FirstRunDefaultsAvoidDesktopShortcutsAndAddKeyringApps()
     {
-        string dir = Path.Combine(Path.GetTempPath(), $"benson-linux-defaults-{Guid.NewGuid():N}");
+        string dir = Path.Combine(Path.GetTempPath(), $"cue-linux-defaults-{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
         try
         {
@@ -589,7 +589,7 @@ public sealed class LinuxPromptTests
     [Test]
     public void McpServerIdentifiesAsLinux()
     {
-        Assert.That(Benson.Core.MCP.JarvisMcpServer.ServerName, Is.EqualTo("benson-linux"));
+        Assert.That(Benson.Core.MCP.JarvisMcpServer.ServerName, Is.EqualTo("cue-linux"));
         string snippet = Benson.Core.MCP.JarvisMcpServer.McpConfigSnippet("/opt/benson/Benson");
         var node = JsonNode.Parse(snippet)!;
         Assert.That(node["mcpServers"]!["benson"]!["command"]!.GetValue<string>(), Is.EqualTo("/opt/benson/Benson"));

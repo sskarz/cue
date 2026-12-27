@@ -47,7 +47,7 @@ public static class PrivacyAppPolicy
         if (pid is > 0 && pid.Value == SelfPid) return true;
         var low = NormalizeProcessName(processOrBundleId);
         if (string.IsNullOrEmpty(low)) return false;
-        if (low == "benson" || low == "benson.windows" || low == SelfProcessName && SelfProcessName.Contains("benson", StringComparison.Ordinal) ||
+        if (low == "cue" || low == "benson" || low == "benson.windows" || low == SelfProcessName && SelfProcessName.Contains("benson", StringComparison.Ordinal) ||
             low == "com.kenveroworks.benson" || low == "com.jarvis.desktop")
             return true;
         if (low is "com.apple.securityagent" or "com.apple.localauthentication.uiagent" or "com.apple.coreservicesuiagent" or "com.apple.keychainaccess")
