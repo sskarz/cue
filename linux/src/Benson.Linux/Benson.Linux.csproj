@@ -49,7 +49,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="..\..\resources\tray.png" Link="Assets\tray.png" />
+    <AvaloniaResource Include="..\..\resources\tray\*.png" Link="Assets\tray\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

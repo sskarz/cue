@@ -42,6 +42,7 @@ let package = Package(
                 "BrowserBridgeKit"
             ],
             path: "Sources/Jarvis",
+            resources: [.process("Audio/SoundAssets")],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),

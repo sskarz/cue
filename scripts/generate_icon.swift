@@ -19,12 +19,13 @@ import ImageIO
 // Linux files fill the whole square.
 
 enum Palette {
-    static let paper: UInt32 = 0xF7F5EF
-    static let card: UInt32 = 0xFFFDF8
-    static let ink: UInt32 = 0x151515
-    static let dots: UInt32 = 0xD9D5CB
-    static let accent: UInt32 = 0xC92A2A
-    static let squircleEdge: UInt32 = 0xCFCAC0
+    static var variant = "light"
+    static var paper: UInt32 { variant == "dark" ? 0x1A1C21 : variant == "tinted" ? 0x241B1C : 0xF7F5EF }
+    static var card: UInt32 { variant == "dark" ? 0x262931 : variant == "tinted" ? 0x2F2325 : 0xFFFDF8 }
+    static var ink: UInt32 { variant == "dark" ? 0xF4F1EA : variant == "tinted" ? 0xF7D4D4 : 0x151515 }
+    static var dots: UInt32 { variant == "dark" ? 0x30343E : variant == "tinted" ? 0x3E2D2F : 0xD9D5CB }
+    static var accent: UInt32 { variant == "dark" ? 0xFF6B6B : variant == "tinted" ? 0xFF7575 : 0xC92A2A }
+    static var squircleEdge: UInt32 { variant == "dark" ? 0x363A45 : variant == "tinted" ? 0x5A3A3D : 0xCFCAC0 }
 }
 
 let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -369,7 +370,23 @@ func ico() -> Data {
     return header + body
 }
 
-let files: [(path: String, data: Data)] = [
+if CommandLine.arguments.contains("--appearance-variants") {
+    for variant in ["dark", "tinted"] {
+        Palette.variant = variant
+        let path = "Resources/AppIcon-\(variant).png"
+        try png(size: 1024, macMargin: true).write(to: URL(fileURLWithPath: path), options: .atomic)
+        print("Wrote \(path)")
+    }
+    exit(0)
+}
+
+let extensionOnly = CommandLine.arguments.contains("--extension-only")
+let files: [(path: String, data: Data)] = extensionOnly ? [
+    ("browser-extension/extension/icons/icon16.png", png(size: 16, macMargin: false)),
+    ("browser-extension/extension/icons/icon32.png", png(size: 32, macMargin: false)),
+    ("browser-extension/extension/icons/icon48.png", png(size: 48, macMargin: false)),
+    ("browser-extension/extension/icons/icon128.png", png(size: 128, macMargin: false))
+] : [
     ("Resources/AppIcon.icns", try icns()),
     ("docs/icon.png", png(size: 512, macMargin: true)),
     ("windows/resources/AppIcon.ico", ico()),

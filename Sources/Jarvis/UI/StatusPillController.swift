@@ -144,7 +144,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
     /// Long enough for CueMotion's morph animation (≤ 0.25 s) to settle before its window shrinks to fit.
     private static let panelShrinkDelay: TimeInterval = 0.26
     /// Smooth retract/hide duration matching Aere Browser's exit curve (≤ 0.15 s).
-    private static let exitAnimationDuration: Double = 0.14
+    private static let exitAnimationDuration: Double = CueMotion.Timing.notchRetract
 
     /// Where everything in the bar's window went on the last sync, in AppKit screen coordinates.
     private struct BarLayout {
@@ -1361,11 +1361,11 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         if panel.isVisible, sameAnchor, !reduceMotion, !(pointer?.isMoving ?? false) {
             let grown = current.union(desired)
             if containsDesired || grown != desired {
-                if grown != current { panel.setFrame(grown, display: true) }
+                if grown != current { panel.setFrame(grown, display: false) }
                 let now = Date()
                 if let allowed = panelShrinkAllowedAt, now >= allowed {
                     panelShrinkAllowedAt = nil
-                    panel.setFrame(desired, display: true)
+                    panel.setFrame(desired, display: false)
                     return
                 }
                 if panelShrinkAllowedAt == nil {
@@ -1382,7 +1382,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
             }
         }
         cancelPanelShrink()
-        panel.setFrame(desired, display: true)
+        panel.setFrame(desired, display: !panel.isVisible)
     }
 
     private func cancelPanelShrink() {
@@ -1553,18 +1553,30 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
 
         // Panel: centered on the bar, hanging flush from the top of the screen (notch), from just
         // above the bar (upper half) or from just below it (lower half).
+        // When docked to the MacBook notch, keep the transparent NSPanel pre-sized to the expanded
+        // bar canvas so popping out (`notch ↔ full ↔ typing`) NEVER resizes the NSWindow or triggers
+        // a mid-flight AppKit backing-store reallocation. Transparent pixels pass clicks through.
         let panelHalfWidth: CGFloat
-        switch form {
-        case .notch:
-            panelHalfWidth = placement.notchWidth / 2 + 4
-        case .compact:
-            panelHalfWidth = shellSize.width / 2 + 12
-        case .full:
+        if notchLayout {
             panelHalfWidth = max(
+                Self.typingPanelWidth / 2,
                 basePanelWidth(for: appState) / 2,
                 abs(barOffset) + shellSize.width / 2 + 12,
                 card.map { abs(cardOffset) + $0.width / 2 + 12 } ?? 0
             )
+        } else {
+            switch form {
+            case .notch:
+                panelHalfWidth = placement.notchWidth / 2 + 4
+            case .compact:
+                panelHalfWidth = shellSize.width / 2 + 12
+            case .full:
+                panelHalfWidth = max(
+                    basePanelWidth(for: appState) / 2,
+                    abs(barOffset) + shellSize.width / 2 + 12,
+                    card.map { abs(cardOffset) + $0.width / 2 + 12 } ?? 0
+                )
+            }
         }
         // An even width keeps the window centered on the same whole point in every form.
         let panelWidth = ceil(panelHalfWidth) * 2
@@ -1577,11 +1589,11 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         if notchLayout {
             let panelTop = screen.frame.maxY + placement.topBleed
             edgeInset = 0
-            if form == .notch {
-                panelHeight = shellSize.height + 4
-            } else {
-                panelHeight = shellSize.height + Self.barFarPadding + (card.map { 6 + $0.extent } ?? 0)
-            }
+            let minNotchCanvasHeight = placement.topBleed + placement.notchHeight + Self.typingRowHeight + Self.barFarPadding
+            panelHeight = max(
+                minNotchCanvasHeight,
+                shellSize.height + Self.barFarPadding + (card.map { 6 + $0.extent } ?? 0)
+            )
             originY = panelTop - panelHeight
             barRect = CGRect(x: barMidX - shellSize.width / 2, y: panelTop - shellSize.height,
                              width: shellSize.width, height: shellSize.height)
@@ -1784,38 +1796,48 @@ private struct LiveCaptionInlineView: View {
 
     @ObservedObject private var caption = LiveCaptionState.shared
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var envReduceMotion
 
     var body: some View {
         let dark = colorScheme == .dark
+        let reduced = envReduceMotion || CueMotion.prefersReduceMotion
         let inkColor = CueTheme.Swatches.ink.color(dark: dark)
         let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
-        if caption.hasText {
-            HStack(spacing: 0) {
-                if !caption.confirmedText.isEmpty {
-                    Text(caption.confirmedText)
-                        .font(CueTheme.bodyFont(size: 12, weight: .medium))
-                        .foregroundStyle(inkColor)
+        ZStack(alignment: .leading) {
+            if caption.hasText {
+                HStack(spacing: 0) {
+                    if !caption.confirmedText.isEmpty {
+                        Text(caption.confirmedText)
+                            .font(CueTheme.bodyFont(size: 12, weight: .medium))
+                            .foregroundStyle(inkColor)
+                    }
+                    if !caption.confirmedText.isEmpty && !caption.uncertainText.isEmpty {
+                        Text(" ")
+                            .font(CueTheme.bodyFont(size: 12, weight: .regular))
+                    }
+                    if !caption.uncertainText.isEmpty {
+                        Text(caption.uncertainText)
+                            .font(CueTheme.bodyFont(size: 12, weight: .regular))
+                            .foregroundStyle(inkSecondary)
+                    }
                 }
-                if !caption.confirmedText.isEmpty && !caption.uncertainText.isEmpty {
-                    Text(" ")
-                        .font(CueTheme.bodyFont(size: 12, weight: .regular))
-                }
-                if !caption.uncertainText.isEmpty {
-                    Text(caption.uncertainText)
-                        .font(CueTheme.bodyFont(size: 12, weight: .regular))
-                        .foregroundStyle(inkSecondary)
-                }
-            }
-            .lineLimit(1)
-            .truncationMode(.head)
-            .accessibilityLabel("Hearing: \(caption.confirmedText) \(caption.uncertainText)")
-        } else {
-            Text(fallbackText)
-                .font(CueTheme.bodyFont(size: 12.5, weight: fallbackWeight))
-                .foregroundStyle(fallbackColor)
                 .lineLimit(1)
-                .truncationMode(.tail)
+                .truncationMode(.head)
+                .accessibilityLabel("Hearing: \(caption.confirmedText) \(caption.uncertainText)")
+                .transition(.opacity)
+            } else {
+                Text(fallbackText)
+                    .font(CueTheme.bodyFont(size: 12.5, weight: fallbackWeight))
+                    .foregroundStyle(fallbackColor)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .transition(.opacity)
+            }
         }
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced),
+            value: caption.hasText
+        )
     }
 }
 
@@ -1845,24 +1867,29 @@ private struct UnifiedVoiceIndicatorButton: View {
             ? .listening
             : (isHovered ? .confirming : (isDormant ? .sleeping : .resting))
         Button(action: onTap) {
-            if isMuted {
-                Image(systemName: "mic.slash.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(CueTheme.Swatches.accent.color(dark: dark).opacity(isHovered ? 1 : 0.85))
-                    .frame(width: UnifiedTopBarView.markSize, height: UnifiedTopBarView.markSize)
+            ZStack {
+                if isMuted {
+                    Image(systemName: "mic.slash.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(CueTheme.Swatches.accent.color(dark: dark).opacity(isHovered ? 1 : 0.85))
+                        .frame(width: UnifiedTopBarView.markSize, height: UnifiedTopBarView.markSize)
+                        .contentShape(Rectangle())
+                        .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.90)))
+                } else {
+                    CueMark(
+                        size: UnifiedTopBarView.markSize,
+                        pose: pose,
+                        strength: isOpenMic || isHovered ? 1 : (micAvailable ? 0.96 : 0.55)
+                    )
                     .contentShape(Rectangle())
-            } else {
-                CueMark(
-                    size: UnifiedTopBarView.markSize,
-                    pose: pose,
-                    strength: isOpenMic || isHovered ? 1 : (micAvailable ? 0.96 : 0.55)
-                )
-                .contentShape(Rectangle())
+                    .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.90)))
+                }
             }
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced), value: isHovered)
+        .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduced), value: isMuted)
         .help(
             isOpenMic
                 ? "Listening for follow-ups. Click to sleep."
@@ -2228,18 +2255,18 @@ private struct UnifiedTopBarView: View {
         }
     }
 
-    /// Directional expand (`fastStart` 0.18 s) vs retract (`exit` 0.14 s) for notch/island morphing.
+    /// Directional expand (`fastStart` 0.20 s) vs retract (`exit` 0.15 s) for notch/island morphing.
     private var formAnimation: Animation {
         if barState.form == .full {
-            return CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reducedMotion)
+            return CueMotion.adaptiveFastStart(duration: CueMotion.Timing.notchExpand, reduceMotion: reducedMotion)
         }
-        return CueMotion.adaptiveExit(duration: 0.14, reduceMotion: reducedMotion)
+        return CueMotion.adaptiveExit(duration: CueMotion.Timing.notchRetract, reduceMotion: reducedMotion)
     }
 
     /// State-transition animation (`ready` ↔ `typing` ↔ `working` ↔ `paused` ↔ `undo`).
     private var modeAnimation: Animation {
         if barState.isTyping {
-            return CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reducedMotion)
+            return CueMotion.adaptiveFastStart(duration: CueMotion.Timing.notchExpand, reduceMotion: reducedMotion)
         }
         return CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reducedMotion)
     }
@@ -2247,7 +2274,7 @@ private struct UnifiedTopBarView: View {
     private var presentationAnimation: Animation {
         barState.isPresented
             ? CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reducedMotion)
-            : CueMotion.adaptiveExit(duration: 0.14, reduceMotion: reducedMotion)
+            : CueMotion.adaptiveExit(duration: CueMotion.Timing.notchRetract, reduceMotion: reducedMotion)
     }
 
     private var borderStrokeColor: Color {
@@ -2459,13 +2486,17 @@ private struct UnifiedTopBarView: View {
         let strokeWidth = isDocked ? NotchBarLayout.notchExpandedStrokeWidth : CueTheme.Metrics.line
         let contentTransition: AnyTransition = reducedMotion
             ? .opacity
-            : .opacity.combined(with: .offset(y: above ? 4 : -4))
+            : .asymmetric(
+                insertion: .opacity.combined(with: .offset(y: above ? 4 : -4)),
+                removal: .opacity
+            )
         let isDormant = !appState.isWakeListeningEnabled || appState.isListeningPausedForLock || appState.isMuted
 
-        return ZStack {
+        return ZStack(alignment: isDocked ? .top : .center) {
             switch barState.form {
             case .full:
                 barContentRow
+                    .fixedSize(horizontal: true, vertical: false)
                     .frame(height: targetRowHeight)
                     .padding(.top, topSpacerHeight)
                     .transition(contentTransition)
@@ -2477,7 +2508,8 @@ private struct UnifiedTopBarView: View {
                     .transition(.opacity)
             case .notch:
                 // Concept A resting state: razor-thin cursor-red rule whisper tucked cleanly inside
-                // the hardware-black notch width — zero overhang, zero white lip, zero feet.
+                // the hardware-black notch width — anchored at the notch seam so it fades cleanly
+                // in place when the drawer glides downward.
                 Capsule(style: .continuous)
                     .fill(NotchBarLayout.notchAccent.opacity(isDormant ? 0.35 : (isShellHovered ? 1.0 : 0.85)))
                     .frame(width: isShellHovered && !reducedMotion ? 42 : 32, height: 2)
@@ -2485,8 +2517,8 @@ private struct UnifiedTopBarView: View {
                         CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reducedMotion),
                         value: isShellHovered
                     )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 1)
+                    .padding(.top, topSpacerHeight + 1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .contentShape(Rectangle())
                     .contextMenu { moveToTopCenterMenuItem }
                     .accessibilityElement()
@@ -2497,7 +2529,11 @@ private struct UnifiedTopBarView: View {
             }
         }
         .environment(\.colorScheme, usesDarkShellTokens ? .dark : colorScheme)
-        .frame(width: resolvedShellSize.width, height: resolvedShellSize.height)
+        .frame(
+            width: resolvedShellSize.width,
+            height: resolvedShellSize.height,
+            alignment: isDocked ? .top : .center
+        )
         .background {
             shellShape.fill(shellFillColor)
         }
@@ -2895,6 +2931,10 @@ private struct UnifiedTopBarView: View {
             }
             .opacity(appState.undoAnswer.isYes ? 0 : appState.undoAnswer == .heard ? 0.6 : 1)
             .overlay { TickBadge(isTicked: appState.undoAnswer.isYes) }
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reducedMotion),
+                value: appState.undoAnswer
+            )
             .padding(.horizontal, 12)
             .frame(width: currentFullBarWidth)
             .frame(maxHeight: .infinity)

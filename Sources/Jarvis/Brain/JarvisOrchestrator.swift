@@ -687,6 +687,9 @@ public final class JarvisOrchestrator {
         guard userPause == nil else { return }
         userPause = (activeTaskID, Date())
         pauseEventCount += 1
+        if SWMLiteConfig.isEnabled {
+            WorldStateGraph.shared.invalidateUserTakeover()
+        }
         activeWaitTask?.cancel()
         activeWaitTask = nil
 
@@ -3210,6 +3213,16 @@ public final class JarvisOrchestrator {
         let start = clock.now
         let state = AppState.shared
         let startedWithErrorReply = (state.phase == .error)
+        let swmTelemetryActive = SWMLiteConfig.isTelemetryEnabled
+        var swmTaskSucceeded = false
+        if swmTelemetryActive {
+            SWMLiteMetrics.shared.beginTask(taskID: taskID, command: command, swmEnabled: SWMLiteConfig.isEnabled)
+        }
+        defer {
+            if swmTelemetryActive {
+                SWMLiteMetrics.shared.finishTask(taskID: taskID, succeeded: swmTaskSucceeded)
+            }
+        }
         activeUserCommand = command
         saidThisTask = [command]
         unseenSteps = UnseenSteps()
@@ -3281,6 +3294,7 @@ public final class JarvisOrchestrator {
                 SoundCuePlayer.shared.play(.done)
                 state.showReply(localReply)
             }
+            swmTaskSucceeded = true
             return
         }
         var tier0ReusedDesktop = fastPath.reusedDesktop
@@ -3288,6 +3302,25 @@ public final class JarvisOrchestrator {
         guard isTaskStillCurrent(taskID) else {
             cancelDraftIfUnused()
             return
+        }
+
+        // SWM-Lite: Parameterized symbolic skill composition fast path (off when SWMLiteConfig.isEnabled == false).
+        if SWMLiteConfig.isEnabled, !untrustedOrigin, skillHandoff == nil, expansionDepth == 0 {
+            if let composedReply = await trySWMLiteSkillComposer(command: command, taskID: taskID) {
+                cancelDraftIfUnused()
+                warmPerceptionTask?.cancel()
+                guard isTaskStillCurrent(taskID) else { return }
+                let ms = elapsedMs(since: start, clock: clock)
+                state.lastLatencyMs = ms
+                state.liveStatusText = ""
+                state.phase = .sleeping
+                WakeAndSTTManager.shared.resetTranscriptBufferForIdle()
+                state.appendLog("SWM-Lite SkillComposer: \(composedReply)")
+                SoundCuePlayer.shared.play(.done)
+                state.showReply(composedReply)
+                swmTaskSucceeded = true
+                return
+            }
         }
 
         if !untrustedOrigin, skillHandoff == nil { SkillAssistant.shared.heard(command) }
@@ -4281,6 +4314,10 @@ public final class JarvisOrchestrator {
                 }
                 guard let around = await lookAround() else { return .over }
                 desktop = numbered(answerTurn ? around.desktop.listing(atMost: QuickAnswerPolicy.accessibilityElements) : around.desktop)
+                if SWMLiteConfig.isEnabled {
+                    let activeURL = BrowserPageAgent.shared.currentPageURL(forBrowserPID: desktop.pid)
+                    WorldStateGraph.shared.observe(snapshot: desktop, pageURL: activeURL)
+                }
                 cdpInfo = around.cdp
                 let selectedText = around.selection, finderPaths = around.finderPaths, audioTranscript = around.audio, visualBundle = around.pictures
                 let filmstrip = visualBundle.filmstrip
@@ -4635,7 +4672,10 @@ public final class JarvisOrchestrator {
                     skillNote: untrustedOrigin || skillHandoff != nil ? nil
                         : (turn == 1 ? command : pendingSteer.last).flatMap(SkillAssistant.shared.note),
                     isNewSession: turn == 1 && isNewSession,
-                    macAsksUser: macAsksUser
+                    macAsksUser: macAsksUser,
+                    worldStateSummary: SWMLiteConfig.isEnabled
+                        ? WorldStateGraph.shared.compactPromptSummary(maxChars: 520, privacyEnabled: privacyEnabled)
+                        : nil
                 ) }
                 var turnText = compose(toldNow)
                 if turn == 1 { screenBefore = EndCheck.screen(in: turnText) }
@@ -5143,6 +5183,9 @@ public final class JarvisOrchestrator {
                     state.appendLog(LLMLatencyLog.breakdownLine(trace, stats: LLMLatencyLog.shared.toolCallStats(model: trace.model)))
                     StageTimingRecorder.shared.noteModelRequest(trace)
                 }
+                if isAnswer, swmTelemetryActive {
+                    SWMLiteMetrics.shared.recordTurn(hasImage: frame != nil)
+                }
                 if isAnswer, let usage = llmResult.usage {
                     state.recordUsage(
                         inputTokens: usage.inputTokens * paidFor,
@@ -5150,6 +5193,14 @@ public final class JarvisOrchestrator {
                         outputTokens: usage.outputTokens,
                         estimatedUSD: usage.estimatedUSD * Double(paidFor)
                     )
+                    if swmTelemetryActive {
+                        SWMLiteMetrics.shared.recordUsage(
+                            inputTokens: usage.inputTokens * paidFor,
+                            cachedReadTokens: usage.cachedReadTokens * paidFor,
+                            outputTokens: usage.outputTokens,
+                            estimatedUSD: usage.estimatedUSD * Double(paidFor)
+                        )
+                    }
                 }
                 if llmResult.serverWebSearches > 0 {
                     sessionWebTainted = true
@@ -5382,6 +5433,38 @@ public final class JarvisOrchestrator {
                     ))
                     guard isTaskStillCurrent(taskID) else { return false }
                 }
+                if SWMLiteConfig.isEnabled, run.touchedScreen, !hands.isInterrupted, !hitSecureInputBlocker {
+                    if let diff = watch.changeSinceLook, let nowDigest = watch.nowDigest {
+                        ScreenChange.notifyWorldGraph(diff, in: nowDigest)
+                    }
+                    if let lastStep = run.last?.step {
+                        let pageURLAfter = BrowserPageAgent.shared.currentPageURL(forBrowserPID: watch.nowDigest?.app ?? desktop.pid)
+                        let eval = ActionContract.evaluatePostcondition(
+                            for: lastStep,
+                            before: watch.before,
+                            after: watch.nowDigest,
+                            diff: watch.changeSinceLook,
+                            stepFailed: run.failed,
+                            graph: WorldStateGraph.shared,
+                            pageURLAfter: pageURLAfter,
+                            metrics: SWMLiteMetrics.shared
+                        )
+                        if !eval.passed && OrchestratorRecoveryPolicy.permitsPreparation(eval.suggestedRecovery) {
+                            // Preparation is not proof that the failed action succeeded.
+                            // Leave the original failure intact for the next model turn.
+                            let prepared = await self.executeSWMLiteRecovery(
+                                eval.suggestedRecovery,
+                                for: lastStep,
+                                excludedApps: excludedApps,
+                                privacyOn: privacyEnabled,
+                                taskID: taskID
+                            )
+                            if prepared {
+                                run.note("NOTE (SWM-Lite): preparation completed; the action remains unverified.")
+                            }
+                        }
+                    }
+                }
                 hands.noteLastClick(run)
                 finishGate.pressed(AccessibilityEngine.shared.usedInThisReply())
                 let wentSomewhere = hands.didNavOrSearch
@@ -5438,6 +5521,7 @@ public final class JarvisOrchestrator {
                     run.note(why)
                     state.appendLog("Not done yet: a plan without steps")
                 }
+                if isDone { swmTaskSucceeded = true }
                 // The rest was for a question or window that never came. Without this the model goes on looking for it.
                 if plan.done, !isDone, run.failed, watch.waitedForNothing { run.note(FinishGate.othersWorkedNote) }
                 hadTrouble = run.wentWrong(missed: lastClickROIUnchanged, thoughtItWasDone: plan.done, isDone: isDone)
@@ -9173,13 +9257,18 @@ public final class JarvisOrchestrator {
             ScreenVisionEngine.shared.invalidateBufferedFrame()
             let token: UInt64? = Self.hardwareOps.contains(action.op) ? InputInjector.shared.beginAgentActing() : nil
             defer { if let token { InputInjector.shared.endAgentActing(token: token) } }
-            return await brain.executeSingleCore(
+            let result = await brain.executeSingleCore(
                 action, frame: frame, excludedApps: excludedApps, taskID: taskID, alreadyDodged: alreadyDodged,
                 knownTarget: target.pid > 0 ? (target.pid, target.app, target.bundle) : nil,
                 expectedAXTitle: action.op == "ax_press" || action.op == "ax_set_value" ? target.title : nil, allowConfirmation: mayAsk,
                 clearExistingEphemeralDrawings: (action.op == "annotate" || action.op == "draw") && !didClearDrawings, coordinateSpace: coordinateSpace,
                 targetDescription: alreadyDodged ? target.description(redactSecrets: privacyOn) : nil
             )
+            let submitted = action.op == "key" && ["return", "enter"].contains(action.key?.lowercased() ?? "")
+            if !result.failed && result.deferredRisk == nil && !result.userCancelled && (result.clickedPoint != nil || submitted) {
+                SoundCuePlayer.shared.playActionIfAppropriate()
+            }
+            return result
         }
 
         private func risk(of action: ActionStep, _ target: ResolvedSafetyTarget, app: String, bundle: String, outbound: SafetyOutboundContext) -> SafetyRisk? {
@@ -13333,7 +13422,8 @@ public final class JarvisOrchestrator {
         heardAside: [String] = [],
         skillNote: String? = nil,
         isNewSession: Bool = false,
-        macAsksUser: Bool = false
+        macAsksUser: Bool = false,
+        worldStateSummary: String? = nil
     ) -> String {
         var parts: [String] = []
         if let command {
@@ -13443,6 +13533,9 @@ public final class JarvisOrchestrator {
         ))
         if let cdpSummary {
             untrusted.append(privacyEnabled ? PrivacyRedactor.redactText(cdpSummary) : cdpSummary)
+        }
+        if let worldStateSummary, !worldStateSummary.isEmpty {
+            untrusted.append(worldStateSummary)
         }
         for extra in extraUntrustedContext + [drawings?.list ?? "", HeardAside.list(heardAside)] where !extra.isEmpty {
             untrusted.append(privacyEnabled ? PrivacyRedactor.redactText(extra) : extra)
@@ -14731,5 +14824,91 @@ extension JarvisOrchestrator {
             return .unsure(PressCheck.uncertainNote)
         }
         return result.reply == nil ? .notDone("\u{201C}\(SkillText.short(command, 40))\u{201D} needs a look at the screen") : .done
+    }
+
+    // MARK: - SWM-Lite Helpers (Zero overhead when SWMLiteConfig.isEnabled == false)
+
+    /// Executes a bounded local recovery strategy without burning a cloud VLM round-trip.
+    private func executeSWMLiteRecovery(
+        _ strategy: LocalRecoveryStrategy,
+        for step: ActionStep,
+        excludedApps: Set<String>,
+        privacyOn: Bool,
+        taskID: UUID
+    ) async -> Bool {
+        guard isTaskStillCurrent(taskID), !Task.isCancelled else { return false }
+        switch strategy {
+        case .refocusApp(let name, _):
+            let canonical = Self.canonicalAppName(name)
+            let result = await SystemToolsEngine.shared.openApp(
+                canonical,
+                excludedAppNames: excludedApps,
+                privacyShieldEnabled: privacyOn
+            )
+            return result.ok
+        case .dismissModalWithEscape:
+            InputInjector.shared.pressKey("escape")
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            return true
+        case .retryViaAXOrDOMFallback(let target):
+            let retryStep = ActionStep(op: "press", target: target, role: step.role, near: step.near)
+            let outcome = await skillPerform(retryStep, taskID: taskID)
+            if case .done = outcome { return true }
+            return false
+        case .retryActionOnce:
+            let outcome = await skillPerform(step, taskID: taskID)
+            if case .done = outcome { return true }
+            return false
+        case .scrollIntoViewAndRetry(let target):
+            let retryStep = ActionStep(op: "press", target: target, role: step.role, near: step.near)
+            let outcome = await skillPerform(retryStep, taskID: taskID)
+            if case .done = outcome { return true }
+            return false
+        case .none:
+            return false
+        }
+    }
+
+    /// Attempts to satisfy a recurring multi-step command via `SkillComposer` with `ActionContract` verification.
+    /// Returns a completion summary if all steps succeeded deterministically; otherwise returns `nil` to fall through to the LLM.
+    private func trySWMLiteSkillComposer(command: String, taskID: UUID) async -> String? {
+        guard SWMLiteConfig.isEnabled else { return nil }
+        let graph = WorldStateGraph.shared
+        guard let match = SkillComposer.shared.match(command: command, worldState: graph.snapshot()) else {
+            return nil
+        }
+        let state = AppState.shared
+        let excludedApps = state.excludedAppNameSet()
+        let privacyOn = state.enablePrivacyShield
+        let report = await SkillComposer.shared.execute(
+            match: match,
+            graph: graph,
+            executeStep: { [weak self] step in
+                guard let self else { return SkillStepObservation(ok: false) }
+                let beforeSnap = await self.skillSnapshot()
+                let beforeDigest = ScreenDigest(beforeSnap)
+                let outcome = await self.skillPerform(step, taskID: taskID)
+                let afterSnap = await self.skillSnapshot()
+                let afterDigest = ScreenDigest(afterSnap)
+                let pageURL = BrowserPageAgent.shared.currentPageURL(forBrowserPID: afterSnap.pid)
+                graph.observe(snapshot: afterSnap, pageURL: pageURL)
+                let diff = ScreenChange.between(beforeDigest, afterDigest)
+                let ok: Bool
+                if case .done = outcome { ok = true } else { ok = false }
+                return SkillStepObservation(ok: ok, before: beforeDigest, after: afterDigest, diff: diff, pageURLAfter: pageURL)
+            },
+            recover: { [weak self] strategy, step in
+                guard let self else { return false }
+                return await self.executeSWMLiteRecovery(
+                    strategy,
+                    for: step,
+                    excludedApps: excludedApps,
+                    privacyOn: privacyOn,
+                    taskID: taskID
+                )
+            }
+        )
+        guard report.completedAll else { return nil }
+        return "Done (\(match.skill.name), \(report.stepsSucceeded) step\(report.stepsSucceeded == 1 ? "" : "s"))."
     }
 }

@@ -64,6 +64,8 @@ rm -rf "${APP_DIR}"
 mkdir -p "${MACOS_DIR}" "${CONTENTS_DIR}/Resources"
 cp "${BIN_PATH}" "${MACOS_DIR}/${APP_NAME}"
 chmod +x "${MACOS_DIR}/${APP_NAME}"
+# SwiftPM resource bundle contains the shared tactile cue audio.
+cp -R "${BUILD_SCRATCH}/release/Jarvis_JarvisCore.bundle" "${CONTENTS_DIR}/Resources/"
 
 # Copy macOS AppIcon.icns so Cue has a crisp native icon in Accessibility, Dock & Finder
 if [[ -f "${ROOT_DIR}/Resources/AppIcon.icns" ]]; then

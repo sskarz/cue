@@ -5265,7 +5265,7 @@ public final class WakeAndSTTManager {
 
         // Only play wake chime when explicitly awakened and waiting for a command ("Jarvis" alone or manual trigger)
         if initialCommand.isEmpty && (viaWakeWord || manualTrigger) {
-            SoundCuePlayer.shared.play(.wake)
+            SoundCuePlayer.shared.play(viaWakeWord ? .wake : .listening)
         }
 
         // Show the status orb INSTANTLY (0ms delay) on explicit wake or manual trigger, and on

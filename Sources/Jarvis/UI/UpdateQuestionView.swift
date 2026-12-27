@@ -127,9 +127,12 @@ final class UpdateQuestionWindowController: NSObject, NSWindowDelegate {
 private struct UpdateQuestionPanelContent: View {
     let onAnswer: (Bool) -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPresented = false
 
     var body: some View {
         let dark = colorScheme == .dark
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         let ink = CueTheme.Swatches.ink.color(dark: dark)
         let shape = CueWobblyRect(
             cornerRadius: CueTheme.Metrics.floatingCornerRadius,
@@ -154,5 +157,12 @@ private struct UpdateQuestionPanelContent: View {
                 .padding(.bottom, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(isPresented ? 1 : 0)
+        .scaleEffect(isPresented || reduced ? 1 : 0.97)
+        .onAppear {
+            withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced)) {
+                isPresented = true
+            }
+        }
     }
 }

@@ -212,14 +212,38 @@ struct ConfirmCard: View {
     }
 
     var body: some View {
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
+        let replyTransition: AnyTransition = reduced
+            ? .opacity
+            : .opacity.combined(with: .move(edge: .top))
+
         VStack(spacing: 8) {
-            if copy.isLight { light } else { card }
-            if let reply { below(reply) }
+            if copy.isLight {
+                light.transition(.opacity)
+            } else {
+                card.transition(.opacity)
+            }
+            if let reply {
+                below(reply)
+                    .transition(replyTransition)
+            }
         }
-        .opacity(answer.isLeaving ? 0 : 1)
-        .scaleEffect(answer.isLeaving && !reduceMotion ? 0.96 : 1, anchor: .top)
         .animation(
-            answer.isLeaving ? CueMotion.adaptiveExit(duration: min(QuestionAnswer.leaveSeconds, CueMotion.Timing.cap), reduceMotion: reduceMotion) : nil,
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduced),
+            value: copy.isLight
+        )
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced),
+            value: reply != nil
+        )
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced),
+            value: answer
+        )
+        .opacity(answer.isLeaving ? 0 : 1)
+        .scaleEffect(answer.isLeaving && !reduced ? 0.96 : 1, anchor: .top)
+        .animation(
+            answer.isLeaving ? CueMotion.adaptiveExit(duration: min(QuestionAnswer.leaveSeconds, CueMotion.Timing.cap), reduceMotion: reduced) : nil,
             value: answer.isLeaving
         )
         .allowsHitTesting(!answer.isYes)
@@ -439,10 +463,15 @@ struct ConfirmCard: View {
 
     private func allowLabel(_ title: String, isTicked: Bool, isSmall: Bool) -> some View {
         let dark = colorScheme == .dark
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         let tickColor = isSmall ? CueTheme.Swatches.accent.color(dark: dark) : CueTheme.Swatches.onInk.color(dark: dark)
         return Text(title)
             .lineLimit(1)
             .opacity(isTicked ? 0 : 1)
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced),
+                value: isTicked
+            )
             .overlay {
                 Tick()
                     .trim(from: 0, to: isTicked ? 1 : 0)
@@ -450,7 +479,7 @@ struct ConfirmCard: View {
                     .frame(width: isSmall ? 12 : 15, height: isSmall ? 9 : 11)
                     .opacity(isTicked ? 1 : 0)
                     .animation(
-                        isTicked && !reduceMotion ? CueMotion.fastStart(duration: CueMotion.Timing.panel) : nil,
+                        isTicked ? CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced) : nil,
                         value: isTicked
                     )
             }

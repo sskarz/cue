@@ -774,6 +774,7 @@ struct OnboardingRootView: View {
                                     .stroke(p.border, lineWidth: CueTheme.Metrics.hairline)
                                 )
                             )
+                            .transition(.opacity)
                         } else {
                             HStack(spacing: 8) {
                                 SecureField(placeholder, text: $apiKeyInput)
@@ -791,6 +792,7 @@ struct OnboardingRootView: View {
                                     ProgressView()
                                         .controlSize(.small)
                                         .accessibilityLabel("Checking key")
+                                        .transition(.opacity)
                                 }
                             }
                             .padding(.horizontal, 12)
@@ -813,6 +815,7 @@ struct OnboardingRootView: View {
                                     .stroke(p.border, lineWidth: CueTheme.Metrics.hairline)
                                 )
                             )
+                            .transition(.opacity)
                         }
 
                         Text(modelHint)
@@ -820,8 +823,17 @@ struct OnboardingRootView: View {
                             .foregroundStyle(p.textSecondary)
                             .padding(.top, 2)
                     }
+                    .animation(
+                        CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                        value: selectedKeySaved && apiKeyInput.isEmpty
+                    )
+                    .animation(
+                        CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                        value: isCheckingKey
+                    )
                 }
                 .padding(.top, 16)
+                .transition(.opacity)
             }
 
             if let err = keyError {
@@ -829,6 +841,7 @@ struct OnboardingRootView: View {
                     .font(CueTheme.bodyFont(size: 12, weight: .medium))
                     .foregroundStyle(p.warning)
                     .padding(.top, 8)
+                    .transition(.opacity)
             }
 
             Spacer()
@@ -1232,18 +1245,29 @@ struct OnboardingRootView: View {
                     }
                 }
                 if isVoicePackBusy {
-                    if let fraction = appState.parakeetDownloadFraction {
-                        ProgressView(value: fraction)
-                            .tint(p.accent)
-                            .controlSize(.small)
-                            .accessibilityLabel("Voice pack download")
-                    } else {
-                        ProgressView()
-                            .tint(p.accent)
-                            .controlSize(.small)
+                    Group {
+                        if let fraction = appState.parakeetDownloadFraction {
+                            ProgressView(value: fraction)
+                                .tint(p.accent)
+                                .controlSize(.small)
+                                .accessibilityLabel("Voice pack download")
+                        } else {
+                            ProgressView()
+                                .tint(p.accent)
+                                .controlSize(.small)
+                        }
                     }
+                    .transition(.opacity)
                 }
             }
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                value: isVoicePackBusy
+            )
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                value: areRequiredVoiceModelsReady
+            )
         }
     }
 
@@ -1314,7 +1338,9 @@ struct OnboardingRootView: View {
                     ForEach(presets, id: \.self) { preset in
                         let selected = current == .preset(preset)
                         Button {
-                            appState.wakeWord = preset
+                            withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion)) {
+                                appState.wakeWord = preset
+                            }
                         } label: {
                             Text(WakePhraseChoice.displayName(forPreset: preset).replacingOccurrences(of: "Benson", with: "Cue"))
                         }
@@ -1671,6 +1697,7 @@ struct OnboardingRootView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 18))
                         .foregroundStyle(p.accent)
+                        .transition(reduceMotion || CueMotion.prefersReduceMotion ? .opacity : .scale(scale: 0.82).combined(with: .opacity))
                 } else {
                     Button("Allow", action: onAllow)
                         .buttonStyle(CueScribbleButtonStyle(
@@ -1678,8 +1705,13 @@ struct OnboardingRootView: View {
                             isCompact: true,
                             seed: CueTheme.seed(for: "onboarding.allow.\(title)")
                         ))
+                        .transition(.opacity)
                 }
             }
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                value: granted
+            )
         }
     }
 

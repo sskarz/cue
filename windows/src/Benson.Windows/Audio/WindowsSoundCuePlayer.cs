@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.IO;
 using Benson.Core.Abstractions;
 using Benson.Core.Audio;
@@ -16,6 +15,7 @@ namespace Benson.Windows.Audio;
 public enum ExtendedSoundCue
 {
     Wake,
+    Listening,
     Done,
     Confirm,
     Abort,
@@ -29,13 +29,12 @@ public enum ExtendedSoundCue
 }
 
 /// <summary>
-/// Procedural zero-asset warm-glass earcon player powered by harmonic synthesis and
+/// Tactile paper and wood cue player powered by
 /// <see cref="WaveOutEvent"/>, automatically releasing the audio device after 1.5 s of idle time.
 /// </summary>
 public sealed class WindowsSoundCuePlayer : ISoundCuePlayer
 {
     private const int IdleDisposeDelayMs = 1500;
-    private const double MasterGain = 0.24;
 
     private readonly AppState _appState;
     private readonly object _lock = new();
@@ -131,77 +130,18 @@ public sealed class WindowsSoundCuePlayer : ISoundCuePlayer
             : ExtendedSoundCue.Wake
     };
 
-    /// <summary>
-    /// Synthesizes warm-glass harmonic earcons (fundamental + soft 2nd/3rd harmonics with
-    /// overlapping exponential tails), matching macOS <c>SoundCuePlayer</c>.
-    /// </summary>
-    public static byte[] BuildWarmGlassWav(ExtendedSoundCue cue)
+    public static byte[] BuildWarmGlassWav(ExtendedSoundCue cue) => TactileSoundAssets.Wav(cue switch
     {
-        (double[] freqs, double noteStep, double ringDuration, double peakGain) = cue switch
-        {
-            ExtendedSoundCue.Wake => (new[] { 587.33, 880.0 }, 0.055, 0.19, 0.78),
-            ExtendedSoundCue.Done => (new[] { 659.25, 987.77 }, 0.048, 0.17, 0.76),
-            ExtendedSoundCue.Confirm => (new[] { 523.25, 659.25, 783.99 }, 0.050, 0.20, 0.78),
-            ExtendedSoundCue.Abort => (new[] { 329.63, 220.0 }, 0.068, 0.21, 0.76),
-            ExtendedSoundCue.Noted => (new[] { 783.99 }, 0.045, 0.14, 0.62),
-            ExtendedSoundCue.Sleep => (new[] { 659.25, 493.88, 392.0 }, 0.065, 0.24, 0.68),
-            ExtendedSoundCue.Tick => (new[] { 1046.5 }, 0.018, 0.045, 0.42),
-            ExtendedSoundCue.Error => (new[] { 311.13, 293.66 }, 0.090, 0.24, 0.74),
-            ExtendedSoundCue.SessionClosed => (new[] { 440.0, 349.23 }, 0.070, 0.20, 0.36),
-            _ => (new[] { 587.33, 880.0 }, 0.055, 0.19, 0.78)
-        };
-
-        const double sr = 24_000.0;
-        int stepSamples = Math.Max(1, (int)Math.Round(sr * noteStep));
-        int ringSamples = Math.Max(1, (int)Math.Round(sr * ringDuration));
-        int totalSamples = stepSamples * Math.Max(0, freqs.Length - 1) + ringSamples;
-
-        var mix = new double[totalSamples];
-        const double attackSec = 0.004;
-        double releaseFadeSec = Math.Min(0.008, ringDuration * 0.25);
-        double decaySpan = Math.Max(0.01, ringDuration - attackSec);
-        double decayRate = 4.4 / decaySpan;
-
-        for (int idx = 0; idx < freqs.Length; idx++)
-        {
-            double freq = freqs[idx];
-            int offset = idx * stepSamples;
-            for (int i = 0; i < ringSamples; i++)
-            {
-                double t = i / sr;
-                double attackEnv = t < attackSec ? Math.Sin(0.5 * Math.PI * (t / attackSec)) : 1.0;
-                double decayEnv = t > attackSec ? Math.Exp(-decayRate * (t - attackSec)) : 1.0;
-                double remaining = ringDuration - t;
-                double tailFade = remaining < releaseFadeSec ? Math.Max(0.0, remaining / releaseFadeSec) : 1.0;
-                double env = attackEnv * decayEnv * tailFade;
-
-                double fundamental = Math.Sin(2.0 * Math.PI * freq * t);
-                double harmonic2 = 0.22 * Math.Sin(2.0 * Math.PI * (freq * 2.0) * t);
-                double harmonic3 = 0.06 * Math.Sin(2.0 * Math.PI * (freq * 3.0) * t);
-                mix[offset + i] += (fundamental + harmonic2 + harmonic3) * env;
-            }
-        }
-
-        double peak = 0.0;
-        for (int i = 0; i < totalSamples; i++)
-        {
-            double mag = Math.Abs(mix[i]);
-            if (mag > peak) peak = mag;
-        }
-
-        double targetPeak = Math.Clamp(peakGain, 0.0, 0.85) * MasterGain;
-        double scale = peak > 0.0 ? targetPeak / peak : 0.0;
-
-        var pcm = new byte[totalSamples * 2];
-        var pcmSpan = pcm.AsSpan();
-        for (int i = 0; i < totalSamples; i++)
-        {
-            short sample = (short)Math.Clamp((int)Math.Round(mix[i] * scale * 32767.0), short.MinValue, short.MaxValue);
-            BinaryPrimitives.WriteInt16LittleEndian(pcmSpan.Slice(i * 2, 2), sample);
-        }
-
-        return DarianTextSanitizer.WrapPcm24kMonoInWav(pcmSpan);
-    }
+        ExtendedSoundCue.Wake => "wake",
+        ExtendedSoundCue.Listening => "listening",
+        ExtendedSoundCue.Done => "done",
+        ExtendedSoundCue.Confirm => "confirm",
+        ExtendedSoundCue.Abort or ExtendedSoundCue.Sleep => "abort",
+        ExtendedSoundCue.Noted or ExtendedSoundCue.SessionClosed => "noted",
+        ExtendedSoundCue.Tick => "tick",
+        ExtendedSoundCue.Error => "error",
+        _ => throw new ArgumentOutOfRangeException(nameof(cue))
+    });
 
     private void OnIdleTimer(object? state)
     {

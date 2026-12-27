@@ -39,7 +39,7 @@ final class SettingsNavigator: ObservableObject {
         highlightTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.4)) {
+            withAnimation(CueMotion.adaptiveExit(duration: CueMotion.Timing.panel)) {
                 self?.highlightedID = nil
             }
         }

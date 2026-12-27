@@ -1623,6 +1623,15 @@ private struct HUDReplyPanelView: View {
     }
 
     var body: some View {
+        let reduced = CueMotion.prefersReduceMotion
+        let isShowingReply = appState.questionOnScreen == nil && !(appState.replyCardText?.isEmpty ?? true)
+        let cardTransition: AnyTransition = reduced
+            ? .opacity
+            : .asymmetric(
+                insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top)).combined(with: .offset(y: -4)),
+                removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .top))
+            )
+
         ZStack {
             if appState.questionOnScreen == nil, let reply = appState.replyCardText, !reply.isEmpty {
                 let state = appState
@@ -1647,14 +1656,16 @@ private struct HUDReplyPanelView: View {
                     guard size.width > 0 && size.height > 0 else { return }
                     onSizeChanged(size)
                 }
-                .transition(.scale(scale: 0.94).combined(with: .opacity))
+                .transition(cardTransition)
             }
         }
         .frame(maxWidth: maxCardWidth, alignment: .center)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         .animation(
-            CueMotion.prefersReduceMotion ? CueMotion.reduceMotionFade : CueMotion.fastStart(duration: CueMotion.Timing.overlayIn),
-            value: appState.replyCardText != nil
+            isShowingReply
+                ? CueMotion.adaptiveFastStart(duration: CueMotion.Timing.overlayIn, reduceMotion: reduced)
+                : CueMotion.adaptiveExit(duration: CueMotion.Timing.overlayOut, reduceMotion: reduced),
+            value: isShowingReply
         )
     }
 }
@@ -1971,17 +1982,22 @@ struct TypewriterReplyCardView: View {
                     Button {
                         NSPasteboard.general.clearContents()
                         _ = NSPasteboard.general.setString(fullText, forType: .string)
-                        didCopy = true
+                        withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion)) {
+                            didCopy = true
+                        }
                         copyResetTask?.cancel()
                         copyResetTask = Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 1_200_000_000)
                             guard !Task.isCancelled else { return }
-                            didCopy = false
+                            withAnimation(CueMotion.adaptiveExit(duration: CueMotion.Timing.overlayOut, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion)) {
+                                didCopy = false
+                            }
                         }
                     } label: {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(didCopy ? accentColor : ink)
+                            .contentTransition(.symbolEffect(.replace))
                             .frame(width: 24, height: 24)
                             .contentShape(Rectangle())
                     }
@@ -2014,7 +2030,12 @@ struct TypewriterReplyCardView: View {
         .frame(width: Self.width(for: plainForCompact, notchWidth: notchWidth, isMore: isStreaming || hasAction))
         .frame(width: StatusPillController.compactBarWidth)
         .onHover { hovering in
-            withAnimation(reduceMotion ? CueMotion.reduceMotionFade : CueMotion.fastStart(duration: CueMotion.Timing.barIn)) {
+            let reduced = reduceMotion || CueMotion.prefersReduceMotion
+            withAnimation(
+                hovering
+                    ? CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced)
+                    : CueMotion.adaptiveExit(duration: CueMotion.Timing.overlayOut, reduceMotion: reduced)
+            ) {
                 isHovered = hovering
             }
             onHoverChanged?(hovering)
@@ -2150,6 +2171,7 @@ private struct LockstepJarvisCursorView: View {
                         .foregroundStyle(ink)
                         .lineLimit(1)
                         .fixedSize()
+                        .contentTransition(.numericText())
                 }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
@@ -2166,6 +2188,10 @@ private struct LockstepJarvisCursorView: View {
                         pillShape.stroke(ink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
                     }
                 }
+                .animation(
+                    CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion),
+                    value: isClickActive
+                )
             }
             .offset(x: 20, y: 20)
             .allowsHitTesting(false)

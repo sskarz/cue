@@ -34,8 +34,10 @@ struct ModelKeysSettingsPage: View {
     @State private var endpointStatusNote = ""
     @State private var isDetectingModels = false
     @StateObject private var openRouterSignIn = OpenRouterSignInController()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
         SettingsForm(page: .modelAndKeys) {
             providerSection
             if appState.providerChoice == .custom {
@@ -66,6 +68,14 @@ struct ModelKeysSettingsPage: View {
                 helperKeysSection
             }
         }
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced),
+            value: appState.providerChoice
+        )
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced),
+            value: keyStatusNote
+        )
         .onReceive(NotificationCenter.default.publisher(for: .bensonSettingsWindowClosed)) { _ in
             cancelPendingKeyVerification()
             openRouterSignIn.cancel()
@@ -281,7 +291,9 @@ struct ModelKeysSettingsPage: View {
                 ForEach(OpenRouterCatalog.quickPicks) { pick in
                     let isSelected = appState.openRouterModelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == pick.id
                     Button(pick.title) {
-                        appState.openRouterModelID = pick.id
+                        withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion || CueMotion.prefersReduceMotion)) {
+                            appState.openRouterModelID = pick.id
+                        }
                         dismissFocus()
                     }
                     .font(.system(size: 11, weight: isSelected ? .semibold : .regular))

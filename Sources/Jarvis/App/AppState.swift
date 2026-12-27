@@ -730,6 +730,10 @@ public final class AppState: ObservableObject {
     @Published public var updatesAutomatically: Bool {
         didSet { UserDefaults.standard.set(updatesAutomatically, forKey: "jarvis.updatesAutomatically") }
     }
+    /// SWM-Lite (Symbolic World Model Lite) feature toggle for A/B benchmarking. Defaults to `false`.
+    @Published public var swmLiteEnabled: Bool {
+        didSet { SWMLiteConfig.setEnabled(swmLiteEnabled) }
+    }
 
     // Persisted preferences (non-secret)
     @Published public var providerChoice: LLMProviderChoice {
@@ -1035,6 +1039,7 @@ public final class AppState: ObservableObject {
         )
         self.enableChimes = defaults.object(forKey: "jarvis.enableChimes") as? Bool ?? true
         self.updatesAutomatically = defaults.bool(forKey: "jarvis.updatesAutomatically")
+        self.swmLiteEnabled = SWMLiteConfig.isEnabled
         self.usesMemory = defaults.object(forKey: JarvisMemoryStore.isOnKey) as? Bool ?? true
         self.persona = Persona(rawValue: defaults.string(forKey: Persona.choiceKey) ?? "") ?? .none
         self.callMe = defaults.string(forKey: Persona.callMeKey) ?? ""
