@@ -83,12 +83,12 @@ function make() {
   const version = option('version');
   if (!/^\d+\.\d+(\.\d+)?$/.test(version)) throw new Error(`${version} is not a release version such as 0.6.0.`);
   const [folder, out, base] = [option('archives'), option('out'), option('download-url')];
-  const bundleID = option('bundle-id', 'com.kenveroworks.benson');
+  const bundleID = option('bundle-id', 'com.aere.cue');
   mkdirSync(out, { recursive: true });
 
   // The Mac app.
-  const mac = archive(folder, `Benson-v${version}-macos-arm64.zip`);
-  const plist = execFileSync('unzip', ['-p', join(folder, mac.name), 'Benson.app/Contents/Info.plist']).toString();
+  const mac = archive(folder, `Cue-v${version}-macos-arm64.zip`);
+  const plist = execFileSync('unzip', ['-p', join(folder, mac.name), 'Cue.app/Contents/Info.plist']).toString();
   const info = Object.fromEntries([...plist.matchAll(/<key>([^<]*)<\/key>\s*<string>([^<]*)<\/string>/g)].map((match) => [match[1], match[2]]));
   const expected = { CFBundleVersion: version, CFBundleShortVersionString: version, CFBundleIdentifier: bundleID, SUPublicEDKey: known };
   if (options.includes('--dry-run')) delete expected.SUPublicEDKey;
@@ -100,10 +100,10 @@ function make() {
   const feed = Buffer.from(`<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Benson</title>
+    <title>Aere Cue</title>
     <sparkle:bundleIdentifier>${bundleID}</sparkle:bundleIdentifier>
     <item>
-      <title>Benson ${version}</title>
+      <title>Aere Cue ${version}</title>
       <pubDate>${new Date().toUTCString().replace('GMT', '+0000')}</pubDate>
       <sparkle:version>${version}</sparkle:version>
       <sparkle:shortVersionString>${version}</sparkle:shortVersionString>

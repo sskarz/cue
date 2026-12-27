@@ -193,7 +193,7 @@ jobs:
           path: Vendor/llama.cpp
           key: llama-server-${{ runner.arch }}-${{ hashFiles('scripts/build_llama_server.sh') }}
 
-      - name: Build Benson.app (arm64)
+      - name: Build Cue.app (arm64)
         env:
           SIGNING_MODE: ${{ steps.signing.outputs.mode }}
           SIGN_IDENTITY: ${{ secrets.BENSON_SIGN_IDENTITY }}
@@ -219,7 +219,7 @@ jobs:
         run: |
           set -euo pipefail
           VERIFY_LOG="${RUNNER_TEMP}/benson-verify.log"
-          if ! codesign --verify --strict --deep build/Benson.app > "${VERIFY_LOG}" 2>&1; then
+          if ! codesign --verify --strict --deep build/Cue.app > "${VERIFY_LOG}" 2>&1; then
             sed -e 's/^/codesign: /' "${VERIFY_LOG}" || true
             echo "::error::The built app did not pass signature verification."
             exit 1
@@ -228,8 +228,8 @@ jobs:
           if [ "${SIGNING_MODE}" = "signed" ]; then
             # Notarization needs every executable signed with Developer ID, the Hardened Runtime
             # and a secure timestamp: check the app, each helper and Sparkle's programs before sending it to Apple.
-            SPARKLE=build/Benson.app/Contents/Frameworks/Sparkle.framework
-            for code in build/Benson.app build/Benson.app/Contents/Helpers/* \
+            SPARKLE=build/Cue.app/Contents/Frameworks/Sparkle.framework
+            for code in build/Cue.app build/Cue.app/Contents/Helpers/* \
               "${SPARKLE}" "${SPARKLE}/Versions/B/Autoupdate" "${SPARKLE}/Versions/B/Updater.app"; do
               [ -e "${code}" ] || continue
               DETAILS="$(codesign -dvv "${code}" 2>&1 || true)"
@@ -248,7 +248,7 @@ jobs:
               fi
               echo "${NAME}: Developer ID, Hardened Runtime, timestamped."
             done
-            if codesign -d --entitlements - --xml build/Benson.app 2> /dev/null | grep -q 'com.apple.security.get-task-allow'; then
+            if codesign -d --entitlements - --xml build/Cue.app 2> /dev/null | grep -q 'com.apple.security.get-task-allow'; then
               echo "::error::The app carries the get-task-allow entitlement, which notarization refuses."
               exit 1
             fi
@@ -258,7 +258,7 @@ jobs:
           # This line must be identical on every signed release. If it changes, macOS treats the
           # update as a different app and users have to grant permissions again.
           echo "Designated requirement:"
-          codesign -d -r- build/Benson.app 2>&1 | grep -v '^Executable=' || true
+          codesign -d -r- build/Cue.app 2>&1 | grep -v '^Executable=' || true
 
       # Apple checks the signed app for malware and issues a ticket; stapling the ticket to the app
       # lets Gatekeeper accept it even offline. BENSON_NOTARY_KEY_P8 is an App Store Connect API key
@@ -289,7 +289,7 @@ jobs:
           fi
 
           ZIP="${NOTARY_DIR}/Benson-notarize.zip"
-          ditto -c -k --sequesterRsrc --keepParent build/Benson.app "${ZIP}"
+          ditto -c -k --sequesterRsrc --keepParent build/Cue.app "${ZIP}"
 
           RESULT="${NOTARY_DIR}/submit.json"
           set +e
@@ -325,10 +325,10 @@ jobs:
           print_log
           rm -f "${KEY_FILE}"
 
-          xcrun stapler staple build/Benson.app
-          xcrun stapler validate build/Benson.app
+          xcrun stapler staple build/Cue.app
+          xcrun stapler validate build/Cue.app
           # Gatekeeper's own verdict, as on a user's Mac: it must say Notarized Developer ID.
-          ASSESS="$(spctl --assess --type execute -vv build/Benson.app 2>&1 || true)"
+          ASSESS="$(spctl --assess --type execute -vv build/Cue.app 2>&1 || true)"
           echo "${ASSESS}"
           if grep -q 'override=security disabled' <<< "${ASSESS}"; then
             echo "::warning::Gatekeeper is turned off on this runner, so its verdict is not available; the stapled ticket validated above."
@@ -336,7 +336,7 @@ jobs:
             echo "::error::Gatekeeper does not accept the stapled app as notarized."
             exit 1
           fi
-          codesign --verify --strict --deep build/Benson.app
+          codesign --verify --strict --deep build/Cue.app
           echo "Notarized and stapled."
 
       - name: Remove signing keychain and notary key
@@ -366,15 +366,15 @@ jobs:
       - name: Package release archive
         run: |
           set -euo pipefail
-          ARCHIVE="Benson-${RELEASE_TAG}-macos-arm64.zip"
-          ditto -c -k --sequesterRsrc --keepParent build/Benson.app "$ARCHIVE"
+          ARCHIVE="Cue-${RELEASE_TAG}-macos-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent build/Cue.app "$ARCHIVE"
           shasum -a 256 "$ARCHIVE"
 
       - name: Upload Mac archive
         uses: actions/upload-artifact@v4
         with:
           name: release-macos
-          path: Benson-${{ env.RELEASE_TAG }}-macos-arm64.zip
+          path: Cue-${{ env.RELEASE_TAG }}-macos-arm64.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -554,9 +554,9 @@ jobs:
           case "${RELEASE_TAG}" in
             *-dryrun)
               # The archives of a dry run keep the version in the project files.
-              VERSION="$(unzip -p "release/Benson-${RELEASE_TAG}-macos-arm64.zip" Benson.app/Contents/Info.plist \
+              VERSION="$(unzip -p "release/Cue-${RELEASE_TAG}-macos-arm64.zip" Cue.app/Contents/Info.plist \
                 | python3 -c 'import plistlib, sys; print(plistlib.loads(sys.stdin.buffer.read())["CFBundleShortVersionString"])')"
-              for archive in release/Benson-*; do
+              for archive in release/Benson-* release/Cue-*; do
                 mv "${archive}" "${archive/${RELEASE_TAG}/v${VERSION}}"
               done
               BENSON_UPDATE_PRIVATE_KEY="$(openssl rand -base64 32)"
@@ -604,7 +604,7 @@ jobs:
         working-directory: release
         run: |
           set -euo pipefail
-          sha256sum Benson-*.zip Benson-*.tar.gz > SHA256SUMS.txt
+          sha256sum Cue-*.zip Benson-*.zip Benson-*.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
           test "$(wc -l < SHA256SUMS.txt)" -eq 5
 
@@ -619,7 +619,7 @@ jobs:
             *-*) PRERELEASE="1" ;;
           esac
           ASSETS=(
-            "release/Benson-${RELEASE_TAG}-macos-arm64.zip"
+            "release/Cue-${RELEASE_TAG}-macos-arm64.zip"
             "release/Benson-${RELEASE_TAG}-win-x64.zip"
             "release/Benson-${RELEASE_TAG}-win-arm64.zip"
             "release/Benson-${RELEASE_TAG}-linux-x64.tar.gz"

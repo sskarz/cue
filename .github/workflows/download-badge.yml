@@ -1,5 +1,4 @@
-# Counts app downloads every hour for the badge in the README and for usebenson.com. GitHub's own total also counts
-# checksum and update files, which are not downloads of Benson.
+# Counts Cue app downloads every hour; exclude checksum and update files.
 # The numbers are kept on the `badges` branch, so nothing on `main` changes: downloads.json for the badge, and
 # stats.json (downloads and stars) for the website.
 name: Download badge
@@ -16,7 +15,7 @@ concurrency: download-badge
 
 jobs:
   count:
-    if: github.repository == 'kenveroworks/benson'
+    if: github.repository == 'sskarz/cue'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -25,21 +24,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # benson-windows is where the first Windows versions were published.
           total=0
-          for repo in kenveroworks/benson kenveroworks/benson-windows; do
+          for repo in sskarz/cue; do
             if ! counts=$(gh api --paginate "repos/${repo}/releases?per_page=100" --jq '
-              .[].assets[] | select(.name | test("^Benson-.*[.](zip|tar[.]gz|dmg|exe|msi|AppImage|deb|rpm)$")) | .download_count'); then
+              .[].assets[] | select(.name | test("^(Cue|Benson)-.*[.](zip|tar[.]gz|dmg|exe|msi|AppImage|deb|rpm)$")) | .download_count'); then
               echo "::warning::Could not read the downloads of ${repo}. The badge keeps its last number."
               exit 0
             fi
             for count in ${counts}; do total=$((total + count)); done
           done
-          if [ "${total}" -lt 550 ]; then
-            echo "::warning::Counted only ${total}, which cannot be right. The badge keeps its last number."
-            exit 0
-          fi
-          stars=$(gh api repos/kenveroworks/benson --jq .stargazers_count)
+          stars=$(gh api repos/sskarz/cue --jq .stargazers_count)
           echo "App downloads: ${total}, stars: ${stars}"
 
           # One commit, replaced every time, so the branch never grows.
