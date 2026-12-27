@@ -58,12 +58,11 @@ public struct CueMark: NSViewRepresentable {
     }
 }
 
-/// The two fingertips Cue holds a card or bar edge with (matching Aere Browser's `CueFingersView`).
+/// Deprecated zero-frame stub kept only while external callers finish migrating off fingertips.
 public struct CueFingersView: View {
     public var fingerWidth: CGFloat = 8
     public var fingerHeight: CGFloat = 10
     public var spacing: CGFloat = 44
-    @Environment(\.colorScheme) private var colorScheme
 
     public init(fingerWidth: CGFloat = 8, fingerHeight: CGFloat = 10, spacing: CGFloat = 44) {
         self.fingerWidth = fingerWidth
@@ -72,22 +71,7 @@ public struct CueFingersView: View {
     }
 
     public var body: some View {
-        let dark = colorScheme == .dark
-        let fill = CueTheme.Swatches.card.color(dark: dark)
-        let stroke = CueTheme.Swatches.ink.color(dark: dark)
-        HStack(spacing: spacing) {
-            ForEach(0..<2, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: fingerWidth / 2, style: .continuous)
-                    .fill(fill)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: fingerWidth / 2, style: .continuous)
-                            .stroke(stroke, lineWidth: 1.6)
-                    )
-                    .frame(width: fingerWidth, height: fingerHeight)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        EmptyView()
     }
 }
 
@@ -111,9 +95,6 @@ public final class CueMarkView: NSView {
     private let rightEye = CAShapeLayer()
     private let rightHighlight = CAShapeLayer()
     private let cheekCheckLayer = CAShapeLayer()
-    private let fingertipsGroup = CALayer()
-    private let leftFinger = CAShapeLayer()
-    private let rightFinger = CAShapeLayer()
 
     // Pose-specific accessory layers
     private let soundArcsLayer = CALayer()
@@ -198,7 +179,7 @@ public final class CueMarkView: NSView {
         let allScaledLayers: [CALayer] = [
             container, shadowLayer, cardFill, redRule, cardStroke,
             leftEye, leftHighlight, rightEye, rightHighlight,
-            cheekCheckLayer, leftFinger, rightFinger,
+            cheekCheckLayer,
             thoughtBubble1, thoughtBubble2, thoughtCloud,
             clickPulseRing, sleepZ1, sleepZ2, puzzledMark
         ] + soundArcs + thoughtDots + actionSparks + happySparks
@@ -279,14 +260,6 @@ public final class CueMarkView: NSView {
         cheekCheckLayer.fillColor = nil
         cheekCheckLayer.lineCap = .round
         cheekCheckLayer.lineJoin = .round
-
-        // Peeking fingertips for .confirming
-        container.addSublayer(fingertipsGroup)
-        for finger in [leftFinger, rightFinger] {
-            finger.lineCap = .round
-            finger.lineJoin = .round
-            fingertipsGroup.addSublayer(finger)
-        }
 
         // Thought cloud for .thinking
         container.addSublayer(thoughtGroup)
@@ -401,18 +374,6 @@ public final class CueMarkView: NSView {
         cheekCheckLayer.position = CGPoint(x: checkRect.midX, y: checkRect.midY)
         cheekCheckLayer.path = CueScribblePen.checkmark(in: checkRect, wobble: 0.22, seed: CueTheme.seed(for: "cue.cheek.check"))
         cheekCheckLayer.lineWidth = max(1.4, cardW * 0.068)
-
-        // Peeking fingertips along the bottom edge (matching CueFingersView)
-        let fingerW = max(3.5, cardW * 0.16)
-        let fingerH = max(4.5, cardW * 0.20)
-        let fingerY = cardRect.maxY - fingerH * 0.42
-        let lfRect = CGRect(x: cardRect.minX + cardW * 0.17, y: fingerY, width: fingerW, height: fingerH)
-        let rfRect = CGRect(x: cardRect.maxX - cardW * 0.17 - fingerW, y: fingerY, width: fingerW, height: fingerH)
-        leftFinger.path = CGPath(roundedRect: lfRect, cornerWidth: fingerW / 2, cornerHeight: fingerW / 2, transform: nil)
-        rightFinger.path = CGPath(roundedRect: rfRect, cornerWidth: fingerW / 2, cornerHeight: fingerW / 2, transform: nil)
-        let fingerStroke = max(1.0, strokeW * 0.72)
-        leftFinger.lineWidth = fingerStroke
-        rightFinger.lineWidth = fingerStroke
 
         // 3 clean minimal hand-drawn concentric sound arcs `) ) )` beside Cue for .listening
         soundArcsLayer.frame = CGRect(origin: .zero, size: size)
@@ -540,10 +501,6 @@ public final class CueMarkView: NSView {
         rightHighlight.fillColor = cardColor
         cheekCheckLayer.strokeColor = accentColor
 
-        for finger in [leftFinger, rightFinger] {
-            finger.fillColor = cardColor
-            finger.strokeColor = inkColor
-        }
         for arc in soundArcs { arc.strokeColor = accentColor }
         clickPulseRing.strokeColor = accentColor
         for spark in actionSparks { spark.strokeColor = inkColor }
@@ -587,7 +544,6 @@ public final class CueMarkView: NSView {
         soundArcsLayer.isHidden = pose != .listening
         thoughtGroup.isHidden = pose != .thinking
         actionPropsGroup.isHidden = pose != .acting
-        fingertipsGroup.isHidden = pose != .confirming
         cheekCheckLayer.isHidden = pose != .happy
         happySparksGroup.isHidden = pose != .happy
         sleepZ1.isHidden = pose != .sleeping
@@ -668,7 +624,7 @@ public final class CueMarkView: NSView {
             )
 
         case .confirming:
-            // Bright attentive Option 1 eyes peeking over the card edge
+            // Bright attentive Option 1 eyes in an alert upright posture
             setOption1Eyes(
                 eyeW: eyeW * 1.02,
                 eyeH: eyeH * 1.02,
@@ -985,7 +941,7 @@ public final class CueMarkView: NSView {
             }
 
         case .confirming:
-            // Attentive gentle perk-up while fingertips grip the card edge
+            // Alert upright posture with gentle attentive perk-up bob and subtle lean
             let perk = CABasicAnimation(keyPath: "transform.translation.y")
             perk.fromValue = 0
             perk.toValue = -1.6
@@ -994,6 +950,15 @@ public final class CueMarkView: NSView {
             perk.repeatCount = .infinity
             perk.timingFunction = CueMotion.softStartTimingFunction
             cardGroup.add(perk, forKey: "cue.confirm")
+
+            let lean = CABasicAnimation(keyPath: "transform.rotation.z")
+            lean.fromValue = baseTilt - 0.018
+            lean.toValue = baseTilt + 0.018
+            lean.duration = 2.8
+            lean.autoreverses = true
+            lean.repeatCount = .infinity
+            lean.timingFunction = CueMotion.softStartTimingFunction
+            cardGroup.add(lean, forKey: "cue.confirmLean")
 
         case .happy:
             // Celebratory squash-and-stretch double-hop + cheek checkmark recoil dip + 4 ink sparks

@@ -192,19 +192,22 @@ private struct RestingTypeBarView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var hasNotch: Bool { model.notchHeight > 0 }
+
     private var barShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            topLeadingRadius: 0,
-            bottomLeadingRadius: RestingTypeBarLayout.cornerRadius,
-            bottomTrailingRadius: RestingTypeBarLayout.cornerRadius,
-            topTrailingRadius: 0,
+        let radius = hasNotch ? NotchBarLayout.expandedNotchCornerRadius : RestingTypeBarLayout.cornerRadius
+        return UnevenRoundedRectangle(
+            topLeadingRadius: hasNotch ? 0 : radius,
+            bottomLeadingRadius: radius,
+            bottomTrailingRadius: radius,
+            topTrailingRadius: hasNotch ? 0 : radius,
             style: .continuous
         )
     }
 
     var body: some View {
-        let dark = colorScheme == .dark
-        let cardColor = CueTheme.Swatches.card.color(dark: dark)
+        let dark = colorScheme == .dark || hasNotch
+        let surfaceColor = hasNotch ? NotchBarLayout.seamlessSlate : CueTheme.Swatches.card.color(dark: dark)
         let paperColor = CueTheme.Swatches.paper.color(dark: dark)
         let inkColor = CueTheme.Swatches.ink.color(dark: dark)
         let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
@@ -217,7 +220,7 @@ private struct RestingTypeBarView: View {
                 HStack(spacing: 7) {
                     CueMark(size: 20, pose: isHovered ? .confirming : .resting)
                         .frame(width: 20, height: 20)
-                    Text("Type to Cue")
+                    Text("Ask Cue anything…")
                         .font(CueTheme.bodyFont(size: 12, weight: .semibold))
                         .foregroundStyle(isHovered ? inkColor : inkSecondary)
                         .lineLimit(1)
@@ -235,22 +238,28 @@ private struct RestingTypeBarView: View {
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .environment(\.colorScheme, dark ? .dark : colorScheme)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background {
                 ZStack {
-                    CueCheckerShadow(
-                        cornerRadius: RestingTypeBarLayout.cornerRadius,
-                        offset: CueTheme.Metrics.compactShadowOffset,
-                        seed: CueTheme.seed(for: "resting.bar.shadow")
-                    )
-                    barShape.fill(cardColor)
+                    if !hasNotch {
+                        CueCheckerShadow(
+                            cornerRadius: RestingTypeBarLayout.cornerRadius,
+                            offset: CueTheme.Metrics.compactShadowOffset,
+                            seed: CueTheme.seed(for: "resting.bar.shadow")
+                        )
+                    }
+                    barShape.fill(surfaceColor)
                 }
             }
             .overlay {
                 barShape
-                    .strokeBorder(inkColor, lineWidth: CueTheme.Metrics.line)
+                    .strokeBorder(
+                        hasNotch ? inkColor.opacity(0.36) : inkColor,
+                        lineWidth: hasNotch ? NotchBarLayout.notchExpandedStrokeWidth : CueTheme.Metrics.line
+                    )
                     .mask {
-                        Rectangle().padding(.top, NotchBarLayout.openTopInset)
+                        Rectangle().padding(.top, hasNotch ? NotchBarLayout.openTopInset : 0)
                     }
                     .allowsHitTesting(false)
             }

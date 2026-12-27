@@ -304,11 +304,6 @@ struct ConfirmCard: View {
                 }
             }
             .padding(.top, 32)
-
-            // Peeking fingertips gripping the top edge of the card.
-            CueFingersView(fingerWidth: 10, fingerHeight: 12, spacing: 26)
-                .padding(.trailing, 28)
-                .offset(y: 26)
         }
         .frame(width: Self.width)
     }
@@ -388,10 +383,6 @@ struct ConfirmCard: View {
                 }
             }
             .padding(.top, 24)
-
-            CueFingersView(fingerWidth: 8, fingerHeight: 10, spacing: 20)
-                .padding(.trailing, 20)
-                .offset(y: 19)
         }
         .frame(width: Self.lightWidth)
     }

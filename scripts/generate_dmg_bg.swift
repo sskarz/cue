@@ -496,8 +496,7 @@ func drawScribbleArrow(in ctx: CGContext) {
 
 /// Draws a cute, subtle awake mouthless vertical Cue peeking from the bottom-left corner
 /// with red top rule, big Option 1 vertical oval eyes (196:252) with a single large
-/// crisp paper highlight (96:196), tiny red cheek checkmark, hard 50% checkerboard shadow,
-/// and little peeking fingertips (`CueFingersView`).
+/// crisp paper highlight (96:196), tiny red cheek checkmark, and hard 50% checkerboard shadow.
 func drawPeekingCue(in ctx: CGContext) {
     ctx.saveGState()
 
@@ -592,29 +591,6 @@ func drawPeekingCue(in ctx: CGContext) {
     ctx.strokePath()
 
     ctx.restoreGState()
-
-    // Little peeking fingertips (CueFingersView style) gripping the bottom rim beside Cue
-    let fingerPositions: [(x: CGFloat, y: CGFloat, angle: CGFloat)] = [
-        (19, 394, -0.14),
-        (95, 393, 0.12)
-    ]
-    let fw: CGFloat = 8.5
-    let fh: CGFloat = 11.0
-    for fp in fingerPositions {
-        ctx.saveGState()
-        ctx.translateBy(x: fp.x, y: fp.y)
-        ctx.rotate(by: fp.angle)
-        let fRect = CGRect(x: -fw * 0.5, y: -fh * 0.5, width: fw, height: fh)
-        let fPath = CGPath(roundedRect: fRect, cornerWidth: fw * 0.5, cornerHeight: fw * 0.5, transform: nil)
-        ctx.addPath(fPath)
-        ctx.setFillColor(cgColor(Palette.card))
-        ctx.fillPath()
-        ctx.addPath(fPath)
-        ctx.setStrokeColor(cgColor(Palette.ink))
-        ctx.setLineWidth(1.8)
-        ctx.strokePath()
-        ctx.restoreGState()
-    }
 }
 
 func drawFooterNote(in ctx: CGContext) {

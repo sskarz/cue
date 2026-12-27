@@ -125,7 +125,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
     private static let compactPanelWidth: CGFloat = 420
     private static let confirmPanelWidth: CGFloat = 468
     private static let typingPanelWidth: CGFloat = NotchBarLayout.barWidth + NotchBarLayout.sidePadding * 2.0
-    private static let compactRowHeight: CGFloat = 36
+    private static let compactRowHeight: CGFloat = 40
     private static let floatingCompactRowHeight: CGFloat = 38
     private static let typingRowHeight: CGFloat = 48
     /// Transparent space between the bar and the window edge it hangs from, for the appear animation.
@@ -1486,12 +1486,11 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
             isGuiding: GuideModeController.shared.isActive && isResting
         )
         let fullWidth = Self.fullBarWidth(mode: mode, notchWidth: placement.notchWidth, isPaused: isPaused, isNotchWide: isNotchWide)
-        let rowHeight = barState.isTyping ? Self.typingRowHeight : Self.floatingCompactRowHeight
-        let card = cardInfo(for: appState)
-
-        // Tucked into the notch at rest, the bar's window hangs from the very top of the screen,
-        // and the full bar drops out of the notch to its usual place below the menu bar.
+        // Tucked into the notch at rest, the bar's window hangs flush from the very top of the
+        // screen; when expanded it glides smoothly downward out of the hardware notch (Concept A).
         var notchLayout = placement.hasNotch && placement.spot == .topCenter && !isDragging
+        let rowHeight = barState.isTyping ? Self.typingRowHeight : (notchLayout ? Self.compactRowHeight : Self.floatingCompactRowHeight)
+        let card = cardInfo(for: appState)
         var opensAbove = notchLayout ? false : TopBarGeometry.cardsOpenAbove(barFrame: placement.restFrame, on: screen)
 
         // Keep clear of the menu bar panel.
@@ -1538,9 +1537,13 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         let rest = placement.restFrame
         let leftRoom = rest.midX - area.minX
         let rightRoom = area.maxX - rest.midX
+        let effectiveRowHeight = barState.isTyping ? Self.typingRowHeight : (notchLayout ? Self.compactRowHeight : Self.floatingCompactRowHeight)
+        let fullBarHeight = notchLayout
+            ? placement.topBleed + placement.notchHeight + effectiveRowHeight
+            : effectiveRowHeight
         let shellSize = TopBarFormPolicy.size(
             for: form,
-            fullSize: CGSize(width: fullWidth, height: rowHeight),
+            fullSize: CGSize(width: fullWidth, height: fullBarHeight),
             notchWidth: placement.notchWidth,
             notchHeight: placement.notchHeight,
             topBleed: placement.topBleed
@@ -1548,8 +1551,8 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         let barOffset = form == .notch ? 0 : TopBarGeometry.centeringOffset(width: shellSize.width, leftRoom: leftRoom, rightRoom: rightRoom)
         let cardOffset = card.map { TopBarGeometry.centeringOffset(width: $0.width, leftRoom: leftRoom, rightRoom: rightRoom) } ?? 0
 
-        // Panel: centered on the bar, hanging from the top of the screen (notch), from just above
-        // the bar (upper half) or from just below it (lower half).
+        // Panel: centered on the bar, hanging flush from the top of the screen (notch), from just
+        // above the bar (upper half) or from just below it (lower half).
         let panelHalfWidth: CGFloat
         switch form {
         case .notch:
@@ -1573,16 +1576,14 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         let barMidX = rest.midX + barOffset
         if notchLayout {
             let panelTop = screen.frame.maxY + placement.topBleed
-            let barTopInset = panelTop - rest.maxY
+            edgeInset = 0
             if form == .notch {
-                edgeInset = 0
                 panelHeight = shellSize.height + 4
             } else {
-                edgeInset = barTopInset
-                panelHeight = barTopInset + shellSize.height + Self.barFarPadding + (card.map { 6 + $0.extent } ?? 0)
+                panelHeight = shellSize.height + Self.barFarPadding + (card.map { 6 + $0.extent } ?? 0)
             }
             originY = panelTop - panelHeight
-            barRect = CGRect(x: barMidX - shellSize.width / 2, y: panelTop - edgeInset - shellSize.height,
+            barRect = CGRect(x: barMidX - shellSize.width / 2, y: panelTop - shellSize.height,
                              width: shellSize.width, height: shellSize.height)
         } else if opensAbove {
             edgeInset = Self.barEdgePadding
@@ -1648,7 +1649,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         // Publish the layout to the view.
         let roundedLeft = leftRoom.rounded()
         let roundedRight = rightRoom.rounded()
-        if barState.isNotchDocked { barState.isNotchDocked = false }
+        if barState.isNotchDocked != notchLayout { barState.isNotchDocked = notchLayout }
         if barState.notchHeight != placement.notchHeight { barState.notchHeight = placement.notchHeight }
         if barState.notchWidth != placement.notchWidth { barState.notchWidth = placement.notchWidth }
         if barState.topBleed != placement.topBleed { barState.topBleed = placement.topBleed }
@@ -1919,13 +1920,14 @@ private struct DrainingHairlineBar: View {
 // MARK: - Animatable Anchored Wobbly Pill Shape
 
 /// Single unified `Shape` for the Dynamic Island / Notch morphing pill so SwiftUI smoothly
-/// interpolates `topCornerRadius` (`0` in `.notch` ↔ `14` in `.full`), `bottomCornerRadius`,
-/// and `wobble` (`0` flush in `.notch` ↔ `cardWobble` in `.compact`/`.full`) without ever
-/// breaking structural view identity or letting the hand-drawn border jitter during resize.
+/// interpolates `topCornerRadius` (`0` when flush with the notch ↔ `14` when floating),
+/// `bottomCornerRadius`, and `wobble` (`0` flush in `.notch` ↔ `cardWobble` when floating)
+/// without breaking structural view identity or letting the hand-drawn border jitter during resize.
 private struct AnimatableNotchWobblyShape: Shape {
     var topCornerRadius: CGFloat
     var bottomCornerRadius: CGFloat
     var wobble: CGFloat
+    var openTop: Bool = false
     let seed: UInt64
 
     var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
@@ -1944,7 +1946,7 @@ private struct AnimatableNotchWobblyShape: Shape {
             return Path(rect)
         }
         let maxR = min(rect.width, rect.height) / 2
-        let tr = max(0, min(topCornerRadius, maxR))
+        let tr = openTop ? 0 : max(0, min(topCornerRadius, maxR))
         let br = max(0, min(bottomCornerRadius, maxR))
 
         let path = CGMutablePath()
@@ -1957,11 +1959,11 @@ private struct AnimatableNotchWobblyShape: Shape {
         let leftB = CGPoint(x: rect.minX, y: rect.maxY - br)
         let leftT = CGPoint(x: rect.minX, y: rect.minY + tr)
 
-        func addEdge(_ from: CGPoint, _ to: CGPoint, edgeSeed: UInt64) {
+        func addEdge(_ from: CGPoint, _ to: CGPoint, edgeSeed: UInt64, allowWobble: Bool = true) {
             let dx = to.x - from.x
             let dy = to.y - from.y
             let length = hypot(dx, dy)
-            guard length > 0.5, wobble > 0.001 else {
+            guard allowWobble, length > 0.5, wobble > 0.001 else {
                 path.addLine(to: to)
                 return
             }
@@ -1982,7 +1984,7 @@ private struct AnimatableNotchWobblyShape: Shape {
         }
 
         path.move(to: topL)
-        addEdge(topL, topR, edgeSeed: seed &+ 1)
+        addEdge(topL, topR, edgeSeed: seed &+ 1, allowWobble: !openTop)
         if tr > 0.01 {
             path.addQuadCurve(to: rightT, control: CGPoint(x: rect.maxX, y: rect.minY))
         }
@@ -1999,6 +2001,88 @@ private struct AnimatableNotchWobblyShape: Shape {
             path.addQuadCurve(to: topL, control: CGPoint(x: rect.minX, y: rect.minY))
         }
         path.closeSubpath()
+        return Path(path)
+    }
+}
+
+/// Companion border `Shape` that traces only the sides and bottom when `openTop == true`,
+/// guaranteeing ZERO stray hairline across the top MacBook notch seam.
+private struct AnimatableNotchBorderShape: Shape {
+    var topCornerRadius: CGFloat
+    var bottomCornerRadius: CGFloat
+    var wobble: CGFloat
+    var openTop: Bool
+    let seed: UInt64
+
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
+        get {
+            AnimatablePair(AnimatablePair(topCornerRadius, bottomCornerRadius), wobble)
+        }
+        set {
+            topCornerRadius = newValue.first.first
+            bottomCornerRadius = newValue.first.second
+            wobble = newValue.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard openTop else {
+            return AnimatableNotchWobblyShape(
+                topCornerRadius: topCornerRadius,
+                bottomCornerRadius: bottomCornerRadius,
+                wobble: wobble,
+                openTop: false,
+                seed: seed
+            ).path(in: rect)
+        }
+        guard rect.width > 1, rect.height > 1 else {
+            return Path()
+        }
+        let maxR = min(rect.width, rect.height) / 2
+        let br = max(0, min(bottomCornerRadius, maxR))
+
+        let path = CGMutablePath()
+        let leftT = CGPoint(x: rect.minX, y: rect.minY)
+        let leftB = CGPoint(x: rect.minX, y: rect.maxY - br)
+        let botL = CGPoint(x: rect.minX + br, y: rect.maxY)
+        let botR = CGPoint(x: rect.maxX - br, y: rect.maxY)
+        let rightB = CGPoint(x: rect.maxX, y: rect.maxY - br)
+        let rightT = CGPoint(x: rect.maxX, y: rect.minY)
+
+        func addEdge(_ from: CGPoint, _ to: CGPoint, edgeSeed: UInt64) {
+            let dx = to.x - from.x
+            let dy = to.y - from.y
+            let length = hypot(dx, dy)
+            guard length > 0.5, wobble > 0.001 else {
+                path.addLine(to: to)
+                return
+            }
+            let nx = -dy / length
+            let ny = dx / length
+            let count = max(2, Int((length / 16).rounded(.up)))
+            for i in 1...count {
+                let t = CGFloat(i) / CGFloat(count)
+                let dist = t * length
+                let taper = sin(t * .pi)
+                let off = CueScribblePen.noise(dist / 22, seed: edgeSeed) * wobble * taper
+                path.addLine(to: CGPoint(
+                    x: from.x + dx * t + nx * off,
+                    y: from.y + dy * t + ny * off
+                ))
+            }
+        }
+
+        // Open-top U-path: left edge -> bottom-left curve -> bottom -> bottom-right curve -> right edge.
+        path.move(to: leftT)
+        addEdge(leftT, leftB, edgeSeed: seed &+ 4)
+        if br > 0.01 {
+            path.addQuadCurve(to: botL, control: CGPoint(x: rect.minX, y: rect.maxY))
+        }
+        addEdge(botL, botR, edgeSeed: seed &+ 3)
+        if br > 0.01 {
+            path.addQuadCurve(to: rightB, control: CGPoint(x: rect.maxX, y: rect.maxY))
+        }
+        addEdge(rightB, rightT, edgeSeed: seed &+ 2)
         return Path(path)
     }
 }
@@ -2020,15 +2104,18 @@ private struct UnifiedTopBarView: View {
     @Environment(\.accessibilityReduceMotion) private var envReduceMotion
 
     private var isDark: Bool { colorScheme == .dark }
+    /// Notch-attached surfaces always use Chalk-on-Slate dark tokens so they meld seamlessly with
+    /// the physical black MacBook notch in both Light and Dark Mode.
+    private var usesDarkShellTokens: Bool { isDark || barState.isNotchDocked }
     private var reducedMotion: Bool { envReduceMotion || CueMotion.prefersReduceMotion }
-    private var cardColor: Color { CueTheme.Swatches.card.color(dark: isDark) }
-    private var paperColor: Color { CueTheme.Swatches.paper.color(dark: isDark) }
-    private var inkColor: Color { CueTheme.Swatches.ink.color(dark: isDark) }
-    private var inkSecondary: Color { CueTheme.Swatches.inkSecondary.color(dark: isDark) }
-    private var inkFaint: Color { CueTheme.Swatches.inkFaint.color(dark: isDark) }
-    private var accentColor: Color { CueTheme.Swatches.accent.color(dark: isDark) }
-    private var warningColor: Color { CueTheme.Swatches.warningText.color(dark: isDark) }
-    private var onInkColor: Color { CueTheme.Swatches.onInk.color(dark: isDark) }
+    private var cardColor: Color { CueTheme.Swatches.card.color(dark: usesDarkShellTokens) }
+    private var paperColor: Color { CueTheme.Swatches.paper.color(dark: usesDarkShellTokens) }
+    private var inkColor: Color { CueTheme.Swatches.ink.color(dark: usesDarkShellTokens) }
+    private var inkSecondary: Color { CueTheme.Swatches.inkSecondary.color(dark: usesDarkShellTokens) }
+    private var inkFaint: Color { CueTheme.Swatches.inkFaint.color(dark: usesDarkShellTokens) }
+    private var accentColor: Color { CueTheme.Swatches.accent.color(dark: usesDarkShellTokens) }
+    private var warningColor: Color { CueTheme.Swatches.warningText.color(dark: usesDarkShellTokens) }
+    private var onInkColor: Color { CueTheme.Swatches.onInk.color(dark: usesDarkShellTokens) }
 
     private var displayMode: UnifiedBarDisplayMode {
         StatusPillController.resolvedUnifiedBarMode(
@@ -2084,9 +2171,9 @@ private struct UnifiedTopBarView: View {
 
     private var barCornerRadius: CGFloat {
         switch barState.form {
-        case .notch: return TopBarFormPolicy.notchCornerRadius
+        case .notch: return NotchBarLayout.tuckedNotchCornerRadius
         case .compact: return TopBarFormPolicy.compactSize.height / 2
-        case .full: return CueTheme.Metrics.floatingCornerRadius
+        case .full: return barState.isNotchDocked ? NotchBarLayout.expandedNotchCornerRadius : CueTheme.Metrics.floatingCornerRadius
         }
     }
 
@@ -2171,7 +2258,7 @@ private struct UnifiedTopBarView: View {
             if isOpenMic {
                 return accentColor
             }
-            return inkColor
+            return barState.isNotchDocked ? inkColor.opacity(0.36) : inkColor
         }
         if isErrorState {
             return accentColor
@@ -2179,15 +2266,18 @@ private struct UnifiedTopBarView: View {
         if appState.pausedByUserTakeover {
             return warningColor
         }
-        return inkColor
+        return barState.isNotchDocked ? inkColor.opacity(0.36) : inkColor
+    }
+
+    private var shellFillColor: Color {
+        if barState.isNotchDocked {
+            return barState.form == .notch ? NotchBarLayout.hardwareBlack : NotchBarLayout.seamlessSlate
+        }
+        return cardColor
     }
 
     private var activeShadowOffset: CGFloat {
-        switch barState.form {
-        case .notch: return CueTheme.Metrics.compactShadowOffset
-        case .compact: return CueTheme.Metrics.compactShadowOffset
-        case .full: return CueTheme.Metrics.shadowOffset
-        }
+        CueTheme.Metrics.compactShadowOffset
     }
 
     private var topSpacerHeight: CGFloat {
@@ -2202,7 +2292,7 @@ private struct UnifiedTopBarView: View {
 
     private var targetRowHeight: CGFloat {
         if barState.isTyping { return 48 }
-        return barState.isNotchDocked ? 36 : 38
+        return barState.isNotchDocked ? 40 : 38
     }
 
     private var readyBarWidth: CGFloat {
@@ -2334,26 +2424,43 @@ private struct UnifiedTopBarView: View {
         }
     }
 
-    // MARK: - Single Scribble Morphing Bar Shell
+    // MARK: - Single Scribble Morphing Bar Shell (Concept A: Seamless Ink Notch)
 
-    /// Raised Scribble card surface: warm paper/chalk-on-slate fill, `1.75 pt` anchored wobbly ink
-    /// outline, and a hard 50% checkerboard offset shadow (no blur, no Liquid Glass).
-    /// Uses a single `AnimatableNotchWobblyShape` across `.notch`, `.compact`, and `.full` so
-    /// corners, wobble, size, and shadow morph seamlessly without structural view teardown.
+    /// Unified morphing shell:
+    /// - Notched MacBooks (`isNotchDocked`): pure hardware black (`#000000`) flush with the notch
+    ///   at rest with ZERO white lip, ZERO stroke, ZERO shadow, and ZERO feet — showing only Cue's
+    ///   razor-thin cursor-red rule whisper. Hover/wake glides smoothly downward (`fastStart` 180 ms)
+    ///   into a seamless Chalk-on-Slate (`#141413`) Scribble drawer with open-top chalk outline on
+    ///   bottom/sides only, then retracts cleanly (`exit` 140 ms).
+    /// - External / non-notched displays (or dragged away from notch): refined floating Scribble
+    ///   pill/card (`CueTheme` card fill, anchored wobbly `1.75 pt` ink border on all sides, subtle
+    ///   `(+3, +3)` checkerboard shadow).
     private var unifiedBarShell: some View {
         let isFull = barState.form == .full
         let isNotch = barState.form == .notch
+        let isDocked = barState.isNotchDocked
         let above = barState.opensAbove
         let shadowOffset = activeShadowOffset
+        let wobbleAmount: CGFloat = isNotch ? 0 : (isDocked ? 0.35 : CueTheme.Metrics.cardWobble)
         let shellShape = AnimatableNotchWobblyShape(
-            topCornerRadius: isNotch ? 0 : barCornerRadius,
+            topCornerRadius: isDocked ? 0 : barCornerRadius,
             bottomCornerRadius: barCornerRadius,
-            wobble: isNotch ? 0 : CueTheme.Metrics.cardWobble,
+            wobble: wobbleAmount,
+            openTop: isDocked,
             seed: CueTheme.seed(for: "cue.hud.bar")
         )
+        let borderShape = AnimatableNotchBorderShape(
+            topCornerRadius: isDocked ? 0 : barCornerRadius,
+            bottomCornerRadius: barCornerRadius,
+            wobble: wobbleAmount,
+            openTop: isDocked,
+            seed: CueTheme.seed(for: "cue.hud.bar")
+        )
+        let strokeWidth = isDocked ? NotchBarLayout.notchExpandedStrokeWidth : CueTheme.Metrics.line
         let contentTransition: AnyTransition = reducedMotion
             ? .opacity
             : .opacity.combined(with: .offset(y: above ? 4 : -4))
+        let isDormant = !appState.isWakeListeningEnabled || appState.isListeningPausedForLock || appState.isMuted
 
         return ZStack {
             switch barState.form {
@@ -2369,9 +2476,11 @@ private struct UnifiedTopBarView: View {
                     .contextMenu { moveToTopCenterMenuItem }
                     .transition(.opacity)
             case .notch:
-                // Notch-docked lip with Cue's peeking fingertips holding the bezel edge.
-                CueFingersView(fingerWidth: 7, fingerHeight: 8, spacing: 22)
-                    .offset(y: isShellHovered && !reducedMotion ? 1.5 : 0)
+                // Concept A resting state: razor-thin cursor-red rule whisper tucked cleanly inside
+                // the hardware-black notch width — zero overhang, zero white lip, zero feet.
+                Capsule(style: .continuous)
+                    .fill(NotchBarLayout.notchAccent.opacity(isDormant ? 0.35 : (isShellHovered ? 1.0 : 0.85)))
+                    .frame(width: isShellHovered && !reducedMotion ? 42 : 32, height: 2)
                     .animation(
                         CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reducedMotion),
                         value: isShellHovered
@@ -2387,9 +2496,10 @@ private struct UnifiedTopBarView: View {
                     .transition(.opacity)
             }
         }
+        .environment(\.colorScheme, usesDarkShellTokens ? .dark : colorScheme)
         .frame(width: resolvedShellSize.width, height: resolvedShellSize.height)
         .background {
-            shellShape.fill(cardColor)
+            shellShape.fill(shellFillColor)
         }
         .overlay(alignment: .bottom) {
             if isFull && displayMode == .undoChip && appState.undoAnswer == .none {
@@ -2402,26 +2512,25 @@ private struct UnifiedTopBarView: View {
             }
         }
         .overlay {
-            shellShape
+            borderShape
                 .stroke(
-                    isNotch ? inkColor : borderStrokeColor,
-                    style: StrokeStyle(lineWidth: CueTheme.Metrics.line, lineCap: .round, lineJoin: .round)
+                    borderStrokeColor,
+                    style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round, lineJoin: .round)
                 )
-                .mask {
-                    Rectangle().padding(.top, isNotch ? NotchBarLayout.openTopInset : 0)
-                }
+                .opacity(isNotch ? 0 : 1)
                 .allowsHitTesting(false)
         }
         .clipShape(shellShape)
         .background(alignment: .topLeading) {
-            CueCheckerShadow(
-                cornerRadius: barCornerRadius,
-                offset: shadowOffset,
-                seed: CueTheme.seed(for: "cue.hud.shadow")
-            )
-            .padding(.trailing, -shadowOffset)
-            .padding(.bottom, -shadowOffset)
-            .opacity(isNotch ? 0 : 1)
+            if !isDocked {
+                CueCheckerShadow(
+                    cornerRadius: barCornerRadius,
+                    offset: shadowOffset,
+                    seed: CueTheme.seed(for: "cue.hud.shadow")
+                )
+                .padding(.trailing, -shadowOffset)
+                .padding(.bottom, -shadowOffset)
+            }
         }
         .contentShape(shellShape)
         .onHover { hovering in
@@ -2528,7 +2637,11 @@ private struct UnifiedTopBarView: View {
                         fallbackWeight: .medium
                     )
                 } else {
-                    Text(appState.isVoiceIDRejectionShown || appState.isMuted || appState.barNote != nil ? readyText : "Ask Cue…")
+                    Text(
+                        appState.isVoiceIDRejectionShown || appState.isMuted || appState.barNote != nil
+                            ? readyText
+                            : (barState.isNotchWide ? "Ask Cue…" : "Ask Cue anything…")
+                    )
                         .font(CueTheme.bodyFont(size: 12.5, weight: .medium))
                         .foregroundStyle(isHoveringReady ? inkColor : inkSecondary)
                         .lineLimit(1)

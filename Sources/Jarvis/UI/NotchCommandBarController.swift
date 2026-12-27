@@ -1,12 +1,25 @@
 import AppKit
+import SwiftUI
 
-/// Geometry of the Notch Command Bar. The visible bar keeps its original size and position; the
-/// panel around it is larger, with transparent margins on the left, right and bottom, so the
-/// drop shadow can be drawn in SwiftUI around the rounded shape (an AppKit window shadow is
-/// rectangular and showed square corners outside the rounded bottom).
+/// Geometry and Concept A ("Seamless Ink Notch") visual tokens for the Notch Command Bar.
+/// The visible bar keeps its original size and position; the panel around it is larger, with
+/// transparent margins on the left, right and bottom, so any floating shadow can be drawn in
+/// SwiftUI around the rounded shape (an AppKit window shadow is rectangular).
 enum NotchBarLayout {
     static let barWidth: CGFloat = 456
     static let cornerRadius: CGFloat = CueTheme.Metrics.floatingCornerRadius
+    /// Bottom corner radius when tucked flush into the hardware MacBook notch.
+    static let tuckedNotchCornerRadius: CGFloat = 13
+    /// Bottom corner radius when expanded downward from the hardware MacBook notch (14–16 pt).
+    static let expandedNotchCornerRadius: CGFloat = 15
+    /// Crisp chalk/ink stroke width on the bottom and sides of the expanded notch drawer.
+    static let notchExpandedStrokeWidth: CGFloat = 1.5
+    /// Pure hardware black used while tucked flush into the MacBook notch (zero white lip).
+    static let hardwareBlack = Color(red: 0, green: 0, blue: 0)
+    /// Seamless Chalk-on-Slate obsidian fill (`#141413`) used when expanded out of the black notch.
+    static let seamlessSlate = CueTheme.Swatches.paper.color(dark: true)
+    /// Cursor-red accent (`#FF6B6B`) for the tucked notch whisper and dark-slate accents.
+    static let notchAccent = CueTheme.Swatches.accent.color(dark: true)
     /// Transparent margin on each side of the bar, wide enough for the full 3-sigma SwiftUI shadow blur.
     static let sidePadding: CGFloat = 46
     /// Transparent margin below the bar (full 3-sigma shadow blur plus its downward offset).
