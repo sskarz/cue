@@ -3306,7 +3306,8 @@ public final class JarvisOrchestrator {
 
         // SWM-Lite: Parameterized symbolic skill composition fast path (off when SWMLiteConfig.isEnabled == false).
         if SWMLiteConfig.isEnabled, !untrustedOrigin, skillHandoff == nil, expansionDepth == 0 {
-            if let composedReply = await trySWMLiteSkillComposer(command: command, taskID: taskID) {
+            if let composedResult = await trySWMLiteSkillComposer(command: command, taskID: taskID) {
+                let composedReply = composedResult.reply
                 cancelDraftIfUnused()
                 warmPerceptionTask?.cancel()
                 guard isTaskStillCurrent(taskID) else { return }
@@ -3316,9 +3317,9 @@ public final class JarvisOrchestrator {
                 state.phase = .sleeping
                 WakeAndSTTManager.shared.resetTranscriptBufferForIdle()
                 state.appendLog("SWM-Lite SkillComposer: \(composedReply)")
-                SoundCuePlayer.shared.play(.done)
+                if composedResult.succeeded { SoundCuePlayer.shared.play(.done) }
                 state.showReply(composedReply)
-                swmTaskSucceeded = true
+                swmTaskSucceeded = composedResult.succeeded
                 return
             }
         }
@@ -14870,16 +14871,14 @@ extension JarvisOrchestrator {
     }
 
     /// Attempts to satisfy a recurring multi-step command via `SkillComposer` with `ActionContract` verification.
-    /// Returns a completion summary if all steps succeeded deterministically; otherwise returns `nil` to fall through to the LLM.
-    private func trySWMLiteSkillComposer(command: String, taskID: UUID) async -> String? {
+    /// Returns nil only when no skill matches; matched failures stop without model fallback.
+    private func trySWMLiteSkillComposer(command: String, taskID: UUID) async -> (reply: String, succeeded: Bool)? {
         guard SWMLiteConfig.isEnabled else { return nil }
         let graph = WorldStateGraph.shared
         guard let match = SkillComposer.shared.match(command: command, worldState: graph.snapshot()) else {
             return nil
         }
-        let state = AppState.shared
-        let excludedApps = state.excludedAppNameSet()
-        let privacyOn = state.enablePrivacyShield
+        var stopOutcome: SkillOutcome?
         let report = await SkillComposer.shared.execute(
             match: match,
             graph: graph,
@@ -14888,6 +14887,7 @@ extension JarvisOrchestrator {
                 let beforeSnap = await self.skillSnapshot()
                 let beforeDigest = ScreenDigest(beforeSnap)
                 let outcome = await self.skillPerform(step, taskID: taskID)
+                if outcome != .done { stopOutcome = outcome }
                 let afterSnap = await self.skillSnapshot()
                 let afterDigest = ScreenDigest(afterSnap)
                 let pageURL = BrowserPageAgent.shared.currentPageURL(forBrowserPID: afterSnap.pid)
@@ -14896,19 +14896,20 @@ extension JarvisOrchestrator {
                 let ok: Bool
                 if case .done = outcome { ok = true } else { ok = false }
                 return SkillStepObservation(ok: ok, before: beforeDigest, after: afterDigest, diff: diff, pageURLAfter: pageURL)
-            },
-            recover: { [weak self] strategy, step in
-                guard let self else { return false }
-                return await self.executeSWMLiteRecovery(
-                    strategy,
-                    for: step,
-                    excludedApps: excludedApps,
-                    privacyOn: privacyOn,
-                    taskID: taskID
-                )
             }
         )
-        guard report.completedAll else { return nil }
-        return "Done (\(match.skill.name), \(report.stepsSucceeded) step\(report.stepsSucceeded == 1 ? "" : "s"))."
+        guard report.completedAll else {
+            let message: String
+            switch stopOutcome {
+            case .declined: message = "I stopped because you declined the action."
+            case .blocked(let reason): message = "I stopped because the action was blocked: \(reason)"
+            case .interrupted: message = "I stopped because the action was interrupted."
+            case .privateField: message = "I stopped because a private field has focus."
+            case .notDone(let reason), .unsure(let reason): message = "I stopped: \(reason)"
+            default: message = "I stopped because I could not verify the action. Please check the screen before trying again."
+            }
+            return (message, false)
+        }
+        return ("Done (\(match.skill.name), \(report.stepsSucceeded) step\(report.stepsSucceeded == 1 ? "" : "s")).", true)
     }
 }

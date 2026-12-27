@@ -358,7 +358,6 @@ final class WorldModelTests: XCTestCase {
         let afterClick = ScreenDigest(makeSnapshot(windowTitle: "Login Form", elements: [makeNode(id: 2, role: "AXTextField", title: "Email", isFocused: true)]))
 
         var clickAttempt = 0
-        var recoveryCalls = 0
         let report = await composer.execute(
             match: match!,
             graph: graph,
@@ -368,24 +367,47 @@ final class WorldModelTests: XCTestCase {
                 }
                 clickAttempt += 1
                 if clickAttempt == 1 {
-                    // Transient miss: screen unchanged -> triggers bounded local self-heal
+                    // An unverified action must not be repeated.
                     return SkillStepObservation(ok: true, before: afterNav, after: afterNav)
                 }
                 return SkillStepObservation(ok: true, before: afterNav, after: afterClick)
-            },
-            recover: { strategy, _ in
-                recoveryCalls += 1
-                return strategy == .retryViaAXOrDOMFallback(target: "Sign In")
             }
         )
 
-        XCTAssertTrue(report.completedAll)
+        XCTAssertFalse(report.completedAll)
         XCTAssertEqual(report.stepsAttempted, 2)
-        XCTAssertEqual(report.stepsSucceeded, 2)
-        XCTAssertEqual(report.healedSteps, 1)
-        XCTAssertEqual(recoveryCalls, 1)
-        XCTAssertEqual(metrics.currentTaskSnapshot()?.skillComposerHits, 1)
-        XCTAssertEqual(metrics.currentTaskSnapshot()?.skillComposerStepsExecuted, 2)
+        XCTAssertEqual(report.stepsSucceeded, 1)
+        XCTAssertEqual(clickAttempt, 1)
+        XCTAssertEqual(report.healedSteps, 0)
+    }
+
+    func testComposerStopsAfterUncertainReturn() async {
+        let composer = SkillComposer(metrics: SWMLiteMetrics(persistURL: nil), includeDefaults: false)
+        composer.register(ComposedSkill(id: "return-test", name: "Return test", triggerPattern: "submit {query}", slots: ["query"], steps: [ParameterizedStep(op: "key", key: "return"), ParameterizedStep(op: "type_text", textTemplate: "$query")]))
+        let match = composer.match(command: "submit report")!
+        var operations: [String] = []
+        let report = await composer.execute(match: match, graph: WorldStateGraph(), executeStep: { step in
+            operations.append(step.op)
+            return SkillStepObservation(ok: false)
+        })
+        XCTAssertFalse(report.completedAll)
+        XCTAssertEqual(operations, ["key"])
+    }
+
+    func testComposerStopsBeforeUnmetPrecondition() async {
+        let graph = WorldStateGraph(maxAgeSeconds: 60, nowProvider: { 100 })
+        graph.observe(snapshot: makeSnapshot(appName: "Slack", bundleID: "slack", pid: 7001, windowTitle: "General"))
+        let composer = SkillComposer(metrics: SWMLiteMetrics(persistURL: nil), includeDefaults: false)
+        composer.register(ComposedSkill(id: "precondition", name: "Precondition", triggerPattern: "submit {query}", slots: ["query"], requiredApp: "Notes", steps: [ParameterizedStep(op: "key", key: "return")]))
+        let match = composer.match(command: "submit report")!
+        var calls = 0
+        let report = await composer.execute(match: match, graph: graph, executeStep: { _ in
+            calls += 1
+            return SkillStepObservation(ok: true)
+        })
+        XCTAssertFalse(report.completedAll)
+        XCTAssertEqual(calls, 0)
+        XCTAssertTrue(report.failureReason?.contains("precondition") == true)
     }
 
     // MARK: - 4. Zero-Overhead Parity When SWMLiteConfig.isEnabled == false

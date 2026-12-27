@@ -211,67 +211,33 @@ public final class SkillComposer: @unchecked Sendable {
     }
 
     /// Executes a matched parameterized skill step-by-step with `ActionContract` postcondition verification
-    /// and bounded `LocalSelfHealer` recovery before handing back to the LLM on unrecoverable failure.
+    /// stopping on unmet preconditions or unverified outcomes.
     public func execute(
         isolation: isolated (any Actor)? = #isolation,
         match: ComposedSkillMatch,
         graph: WorldStateGraph = .shared,
-        healer: LocalSelfHealer? = nil,
-        executeStep: (ActionStep) async -> SkillStepObservation,
-        recover: (LocalRecoveryStrategy, ActionStep) async -> Bool
+        executeStep: (ActionStep) async -> SkillStepObservation
     ) async -> SkillExecutionReport {
-        let localHealer = healer ?? LocalSelfHealer(maxAttempts: 1, metrics: metrics)
         var attempted = 0
         var succeeded = 0
-        var healedCount = 0
+        let healedCount = 0
 
         for (index, step) in match.steps.enumerated() {
             attempted += 1
 
-            // 1. Check deterministic preconditions against WorldStateGraph.
+            // A failed precondition or an unverified action must stop the replay.
+            // Neither recovery nor another execution is safe after a side effect.
             if let violation = ActionContract.checkPreconditions(for: step, expectedApp: match.skill.requiredApp, graph: graph) {
-                let strategy = ActionContract.recoveryForPrecondition(violation, step: step)
-                let outcome = await localHealer.attempt(strategy: strategy) { strat in
-                    await recover(strat, step)
-                }
-                if outcome.succeeded {
-                    healedCount += 1
-                }
+                recordOutcome(skillID: match.skill.id, succeeded: false)
+                return SkillExecutionReport(skillID: match.skill.id, stepsAttempted: attempted,
+                    stepsSucceeded: succeeded, healedSteps: healedCount, completedAll: false,
+                    failedAtIndex: index, failureReason: "precondition not met: \(violation)")
             }
-
-            // 2. Execute step and verify postcondition.
-            var obs = await executeStep(step)
-            var eval = ActionContract.evaluatePostcondition(
-                for: step,
-                before: obs.before,
-                after: obs.after,
-                diff: obs.diff,
-                stepFailed: !obs.ok,
-                graph: graph,
-                pageURLAfter: obs.pageURLAfter,
-                metrics: metrics
+            let obs = await executeStep(step)
+            let eval = ActionContract.evaluatePostcondition(
+                for: step, before: obs.before, after: obs.after, diff: obs.diff,
+                stepFailed: !obs.ok, graph: graph, pageURLAfter: obs.pageURLAfter, metrics: metrics
             )
-
-            // 3. Bounded local self-heal if postcondition missed transiently.
-            if !eval.passed && eval.suggestedRecovery != .none {
-                let healOutcome = await localHealer.attempt(strategy: eval.suggestedRecovery) { strat in
-                    await recover(strat, step)
-                }
-                if healOutcome.succeeded {
-                    healedCount += 1
-                    obs = await executeStep(step)
-                    eval = ActionContract.evaluatePostcondition(
-                        for: step,
-                        before: obs.before,
-                        after: obs.after,
-                        diff: obs.diff,
-                        stepFailed: !obs.ok,
-                        graph: graph,
-                        pageURLAfter: obs.pageURLAfter,
-                        metrics: metrics
-                    )
-                }
-            }
 
             if eval.passed {
                 succeeded += 1
