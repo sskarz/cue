@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="../docs/logo.svg" width="96" height="96" alt="Benson logo" />
+  <img src="../docs/logo.svg" width="96" height="96" alt="Cue logo" />
 </p>
 
-<h1 align="center">Benson for Linux</h1>
+<h1 align="center">Aere Cue for Linux</h1>
 
 <p align="center">
-  <strong>The fastest open-source Skydive alternative, now on Linux.</strong><br/>
+  <strong>An open-source voice and computer-use assistant for Linux.</strong><br/>
   C# / .NET 9 with Avalonia, local voice, streaming actions that start before you finish speaking, BYOK.
 </p>
 
-> The Linux app. It lives in the `linux/` folder of [kenveroworks/benson](https://github.com/kenveroworks/benson), next to the Mac and Windows apps, shares the Windows app's core (`windows/src/Benson.Core`) and ships in the same releases. Bug reports and PRs are welcome there.
+> The Linux app lives in the [Aere Cue repository](../README.md) and shares the Windows app's core (`windows/src/Benson.Core`).
 
 ## Where it runs
 

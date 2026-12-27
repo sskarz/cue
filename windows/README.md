@@ -1,19 +1,19 @@
 <p align="center">
-  <img src="../docs/logo.svg" width="96" height="96" alt="Benson logo" />
+  <img src="../docs/logo.svg" width="96" height="96" alt="Cue logo" />
 </p>
 
-<h1 align="center">Benson for Windows</h1>
+<h1 align="center">Aere Cue for Windows</h1>
 
 <p align="center">
-  <strong>The fastest open-source Skydive alternative for Windows.</strong><br/>
+  <strong>An open-source voice and computer-use assistant for Windows.</strong><br/>
   Native C# / .NET 9, local voice, streaming actions that start before you finish speaking, BYOK.
 </p>
 
 <p align="center">
-  <img src="docs/hud-states.png" width="560" alt="Benson's bar while listening, thinking, opening YouTube and waiting for you" />
+  <img src="docs/hud-states.png" width="560" alt="Illustrated Cue status bar states" />
 </p>
 
-> The Windows app. It lives in the `windows/` folder of [kenveroworks/benson](https://github.com/kenveroworks/benson), next to the Mac app, and ships in the same releases. Bug reports and PRs are welcome there.
+> The Windows app lives alongside the Mac and Linux apps in the [Aere Cue repository](../README.md).
 
 ## Features
 
