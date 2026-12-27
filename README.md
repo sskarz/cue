@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <a href="docs/building.md"><strong>Build Cue</strong></a>
+  <a href="https://github.com/sskarz/cue/releases/latest"><strong>Download Cue (macOS)</strong></a>
+  &nbsp; · &nbsp; <a href="docs/building.md">Build from source</a>
   &nbsp; · &nbsp; <a href="#meet-cue">Meet Cue</a>
-  &nbsp; · &nbsp; <a href="#install">Get started</a>
   &nbsp; · &nbsp; <a href="docs/guide.md">Guide</a>
 </p>
 
@@ -32,7 +32,7 @@ Cue brings voice and computer use together: ask a question about your screen, op
 
 - **Work across your apps:** click, type, scroll, and open apps as you speak.
 - **Understand your screen:** ask about what you see or get step-by-step guidance.
-- **Keep you in control:** confirm sensitive actions, stop or undo, and set a daily spending limit.
+- **Keep you in control:** confirm sensitive actions (or toggle **"I like to live dangerously"** while keeping site checkouts & payments strictly guarded), stop or undo, and set a daily spending limit.
 - **Make it yours:** use your own API key, save skills and shortcuts on Mac, or connect coding agents through MCP.
 - **Keep an eye on tasks:** ask Cue to tell you when something on screen finishes.
 
@@ -63,7 +63,7 @@ On Linux with Wayland, use the Stop button or `cue --stop`.
 
 ## Install
 
-Build Cue from source using the [build guide](docs/building.md). For platform-specific setup and prerequisites, see the [Windows](windows/README.md) and [Linux](linux/README.md) guides. The Mac build supports Apple Silicon and macOS 14 or later.
+Download the signed macOS Apple Silicon installer (`Cue-v1.1.1-macos-arm64.dmg`) from [GitHub Releases](https://github.com/sskarz/cue/releases/latest), or build Cue from source using the [build guide](docs/building.md). For platform-specific setup and prerequisites, see the [Windows](windows/README.md) and [Linux](linux/README.md) guides. The Mac build supports Apple Silicon and macOS 14 or later.
 
 To use AI features, add your own API key from a supported provider such as [OpenRouter](https://openrouter.ai/settings/keys), [Anthropic](https://console.anthropic.com/settings/keys), or OpenAI. See [how it works](docs/how-it-works.md) for details.
 
