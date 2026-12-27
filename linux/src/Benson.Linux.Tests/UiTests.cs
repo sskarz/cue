@@ -312,7 +312,7 @@ public sealed class UiTests
             Assert.That(advanced.GetLogicalDescendants().OfType<ToggleSwitch>().Count(), Is.EqualTo(2));
 
             var privacyTab = settings.GetLogicalDescendants().OfType<TabItem>().Single(t => (t.Header as TextBlock)?.Text == "Privacy & Safety");
-            Assert.That(privacyTab.GetLogicalDescendants().OfType<ToggleSwitch>().Count(), Is.EqualTo(1), "only Confirm risky actions: Privacy Shield is always on");
+            Assert.That(privacyTab.GetLogicalDescendants().OfType<ToggleSwitch>().Count(), Is.EqualTo(2), "Confirm risky actions and I like to live dangerously: Privacy Shield is always on");
             var voiceTab = settings.GetLogicalDescendants().OfType<TabItem>().Single(t => (t.Header as TextBlock)?.Text == "Voice");
             Assert.That(voiceTab.GetLogicalDescendants().OfType<ToggleSwitch>().Count(), Is.EqualTo(2), "Listen for the wake word and Chimes");
 

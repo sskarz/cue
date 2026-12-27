@@ -426,7 +426,7 @@ public sealed partial class JarvisOrchestrator
             if (hidden is not null && run.Tracker.SwitchedOff.Contains(hidden) && verdict.Risk is not { HardBlocked: true })
                 return Refuse(run, step, $"not done: {hidden} are switched off for the rest of this task. {OtherWay}");
             if (verdict.Risk is not { } risk) break;
-            if (!risk.HardBlocked && (!SafetyGate.ShouldAsk(risk, _state.RequireVoiceConfirmation, _state.LiveDangerously) || (!risk.IsAbsoluteCheckoutSafeguard && SafetyGate.RiskKey(risk) == agreed))) break;
+            if (!risk.HardBlocked && (!SafetyGate.ShouldAsk(risk, _state.RequireVoiceConfirmation, _state.LiveDangerously) || SafetyGate.RiskKey(risk) == agreed)) break;
             if (!mayAsk) return StepEnd.Ask;
             // The way through the app itself is still open, and there the user sees what is done. Whoever tries once more to
             // get at something that is never allowed does not get another chance.
