@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 // Generates the native macOS DMG installer background for Aere Cue in Aere Browser's
 // Scribble design language (warm dot-grid paper, New York Bold Italic title with
 // cursor-red marker underline, wobbly landing zones aligned to Finder icon centers,
-// hand-drawn curved arrow, and an awake & smiling vertical Cue peeking from bottom-left).
+// hand-drawn curved arrow, and an awake mouthless vertical Cue peeking from bottom-left).
 //
 // Run from the `cue/` directory:
 //     swift scripts/generate_dmg_bg.swift [output_dir]
@@ -494,9 +494,10 @@ func drawScribbleArrow(in ctx: CGContext) {
     ctx.restoreGState()
 }
 
-/// Draws a cute, subtle awake & smiling vertical Cue peeking from the bottom-left corner
-/// with red top rule, big vertical oval eyes, friendly smile, tiny red cheek checkmark,
-/// hard 50% checkerboard shadow, and little peeking fingertips (`CueFingersView`).
+/// Draws a cute, subtle awake mouthless vertical Cue peeking from the bottom-left corner
+/// with red top rule, big Option 1 vertical oval eyes (196:252) with a single large
+/// crisp paper highlight (96:196), tiny red cheek checkmark, hard 50% checkerboard shadow,
+/// and little peeking fingertips (`CueFingersView`).
 func drawPeekingCue(in ctx: CGContext) {
     ctx.saveGState()
 
@@ -552,23 +553,23 @@ func drawPeekingCue(in ctx: CGContext) {
     ctx.setLineCap(.round)
     ctx.strokePath()
 
-    // Awake & friendly big vertical oval eyes (196:252 aspect) with crisp paper highlights
-    // Slightly gazing up-right toward the drag action!
-    let eyeY = cardRect.minY + cardH * 0.50
-    let eyeW: CGFloat = 9.4
-    let eyeH: CGFloat = 12.2
-    let eyeOffsets: [CGFloat] = [-10.2, 10.2]
+    // Option 1 awake eyes: 196:252 vertical ink oval + single large 96:196 crisp paper highlight
+    // (100% mouthless, no second smaller dot), slightly gazing up-right toward the drag action.
+    let eyeY = cardRect.minY + cardH * 0.52
+    let eyeW: CGFloat = 9.8
+    let eyeH: CGFloat = eyeW * (252.0 / 196.0)
+    let hlSize: CGFloat = eyeW * (96.0 / 196.0)
+    let eyeOffsets: [CGFloat] = [-10.4, 10.4]
 
     for ex in eyeOffsets {
         let eyeRect = CGRect(x: ex - eyeW * 0.5, y: eyeY - eyeH * 0.5, width: eyeW, height: eyeH)
         ctx.setFillColor(cgColor(Palette.ink))
         ctx.fillEllipse(in: eyeRect)
 
-        // Crisp paper highlight shifted up-right
-        let hlSize: CGFloat = 4.2
+        // Single large crisp paper circle highlight shifted up-right
         let hlRect = CGRect(
-            x: ex + 1.2 - hlSize * 0.5,
-            y: eyeY - 2.4 - hlSize * 0.5,
+            x: ex + 1.3 - hlSize * 0.5,
+            y: eyeY - 2.3 - hlSize * 0.5,
             width: hlSize,
             height: hlSize
         )
@@ -576,21 +577,10 @@ func drawPeekingCue(in ctx: CGContext) {
         ctx.fillEllipse(in: hlRect)
     }
 
-    // Warm friendly smile
-    let smilePath = CGMutablePath()
-    let smileY = cardRect.minY + cardH * 0.67
-    smilePath.move(to: CGPoint(x: -5.2, y: smileY))
-    smilePath.addQuadCurve(to: CGPoint(x: 5.2, y: smileY), control: CGPoint(x: 0, y: smileY + 5.0))
-    ctx.addPath(smilePath)
-    ctx.setStrokeColor(cgColor(Palette.ink))
-    ctx.setLineWidth(2.1)
-    ctx.setLineCap(.round)
-    ctx.strokePath()
-
     // Tiny cursor-red (#C92A2A) checkmark on his right cheek (never covering face)
     let checkPath = CGMutablePath()
-    let cx: CGFloat = 14.2
-    let cy: CGFloat = cardRect.minY + cardH * 0.64
+    let cx: CGFloat = 15.8
+    let cy: CGFloat = cardRect.minY + cardH * 0.70
     checkPath.move(to: CGPoint(x: cx - 2.6, y: cy + 0.2))
     checkPath.addLine(to: CGPoint(x: cx - 0.6, y: cy + 2.3))
     checkPath.addLine(to: CGPoint(x: cx + 3.2, y: cy - 2.4))

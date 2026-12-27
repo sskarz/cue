@@ -17,8 +17,8 @@ public enum CueMascotPose: String, CaseIterable, Sendable {
 }
 
 /// SwiftUI view for the canonical vertical Cue index-card mascot (~5:6 tall portrait,
-/// `-6°` tilt, bold ink outline, edge-to-edge red top rule, big vertical oval eyes with
-/// paper highlights, hard 50% checkerboard shadow at ≥ 40 pt).
+/// `-6°` tilt, bold ink outline, edge-to-edge red top rule, mouthless with big vertical
+/// oval eyes + single large paper circle highlight, hard 50% checkerboard shadow at ≥ 40 pt).
 public struct CueMark: NSViewRepresentable {
     public var size: CGFloat = 30
     public var pose: CueMascotPose = .resting
@@ -91,10 +91,14 @@ public struct CueFingersView: View {
     }
 }
 
-/// AppKit host view for the vertical Cue index-card mascot.
+/// AppKit host view for the vertical Cue index-card mascot (100% mouthless, Option 1 eyes).
 /// Uses pure Core Animation layers and pauses automatically when occluded, hidden,
 /// or when Reduce Motion is enabled.
 public final class CueMarkView: NSView {
+    /// Exact Aere Browser `FirstRunDrawing.swift` eye proportions (`196×252` oval, `96×96` highlight).
+    private static let eyeAspectRatio: CGFloat = 252.0 / 196.0
+    private static let highlightWidthRatio: CGFloat = 96.0 / 196.0
+
     private let container = CALayer()
     private let shadowLayer = CALayer()
     private let cardGroup = CALayer()
@@ -106,21 +110,24 @@ public final class CueMarkView: NSView {
     private let leftHighlight = CAShapeLayer()
     private let rightEye = CAShapeLayer()
     private let rightHighlight = CAShapeLayer()
-    private let mouthLayer = CAShapeLayer()
     private let cheekCheckLayer = CAShapeLayer()
     private let fingertipsGroup = CALayer()
     private let leftFinger = CAShapeLayer()
     private let rightFinger = CAShapeLayer()
 
     // Pose-specific accessory layers
-    private let ribbonsLayer = CALayer()
-    private let ribbonArcs = (0..<3).map { _ in CAShapeLayer() }
+    private let soundArcsLayer = CALayer()
+    private let soundArcs = (0..<3).map { _ in CAShapeLayer() }
     private let thoughtGroup = CALayer()
     private let thoughtBubble1 = CAShapeLayer()
     private let thoughtBubble2 = CAShapeLayer()
     private let thoughtCloud = CAShapeLayer()
     private let thoughtDots = (0..<3).map { _ in CAShapeLayer() }
-    private let speedTicks = CAShapeLayer()
+    private let actionPropsGroup = CALayer()
+    private let clickPulseRing = CAShapeLayer()
+    private let actionSparks = (0..<3).map { _ in CAShapeLayer() }
+    private let happySparksGroup = CALayer()
+    private let happySparks = (0..<4).map { _ in CAShapeLayer() }
     private let sleepZ1 = CATextLayer()
     private let sleepZ2 = CATextLayer()
     private let puzzledMark = CATextLayer()
@@ -133,6 +140,7 @@ public final class CueMarkView: NSView {
 
     private var cardRect: CGRect = .zero
     private var cardCorner: CGFloat = 4
+    private var baseRuleWidth: CGFloat = 1.6
     private var baseTilt: CGFloat = -6 * .pi / 180
 
     public init(size: CGFloat) {
@@ -159,6 +167,14 @@ public final class CueMarkView: NSView {
     public override var isFlipped: Bool { true }
     public override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    public override var isHidden: Bool {
+        didSet {
+            if isHidden != oldValue {
+                refreshAnimationState()
+            }
+        }
+    }
+
     public override func layout() {
         super.layout()
         guard bounds.size != container.bounds.size else { return }
@@ -179,7 +195,14 @@ public final class CueMarkView: NSView {
     public override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         let scale = window?.backingScaleFactor ?? 2
-        for l in [container, shadowLayer, cardFill, redRule, cardStroke, leftEye, leftHighlight, rightEye, rightHighlight, mouthLayer, cheekCheckLayer, leftFinger, rightFinger, thoughtBubble1, thoughtBubble2, thoughtCloud, speedTicks, sleepZ1, sleepZ2, puzzledMark] + ribbonArcs + thoughtDots {
+        let allScaledLayers: [CALayer] = [
+            container, shadowLayer, cardFill, redRule, cardStroke,
+            leftEye, leftHighlight, rightEye, rightHighlight,
+            cheekCheckLayer, leftFinger, rightFinger,
+            thoughtBubble1, thoughtBubble2, thoughtCloud,
+            clickPulseRing, sleepZ1, sleepZ2, puzzledMark
+        ] + soundArcs + thoughtDots + actionSparks + happySparks
+        for l in allScaledLayers {
             l.contentsScale = scale
         }
     }
@@ -224,21 +247,18 @@ public final class CueMarkView: NSView {
     }
 
     private func buildHierarchy() {
-        // Accessories behind card
-        container.addSublayer(ribbonsLayer)
-        for arc in ribbonArcs {
+        // Minimal concentric sound arcs beside Cue for .listening
+        container.addSublayer(soundArcsLayer)
+        for arc in soundArcs {
             arc.fillColor = nil
             arc.lineCap = .round
-            ribbonsLayer.addSublayer(arc)
+            soundArcsLayer.addSublayer(arc)
         }
-        container.addSublayer(speedTicks)
-        speedTicks.fillColor = nil
-        speedTicks.lineCap = .round
 
         // Hard 50% checkerboard offset shadow (shown at >= 40 pt)
         container.addSublayer(shadowLayer)
 
-        // Main tilted index card
+        // Main tilted index card (100% mouthless)
         container.addSublayer(cardGroup)
         cardGroup.addSublayer(cardFill)
         cardGroup.addSublayer(redRule)
@@ -248,7 +268,6 @@ public final class CueMarkView: NSView {
         eyesGroup.addSublayer(leftHighlight)
         eyesGroup.addSublayer(rightEye)
         eyesGroup.addSublayer(rightHighlight)
-        cardGroup.addSublayer(mouthLayer)
         cardGroup.addSublayer(cheekCheckLayer)
 
         // Card styling
@@ -257,9 +276,6 @@ public final class CueMarkView: NSView {
         cardStroke.lineCap = .round
         redRule.fillColor = nil
         redRule.lineCap = .butt
-        mouthLayer.fillColor = nil
-        mouthLayer.lineCap = .round
-        mouthLayer.lineJoin = .round
         cheekCheckLayer.fillColor = nil
         cheekCheckLayer.lineCap = .round
         cheekCheckLayer.lineJoin = .round
@@ -281,6 +297,25 @@ public final class CueMarkView: NSView {
         }
         for dot in thoughtDots {
             thoughtGroup.addSublayer(dot)
+        }
+
+        // Corner red click-pulse + ink sparks for .acting
+        container.addSublayer(actionPropsGroup)
+        clickPulseRing.fillColor = nil
+        clickPulseRing.lineCap = .round
+        actionPropsGroup.addSublayer(clickPulseRing)
+        for spark in actionSparks {
+            spark.fillColor = nil
+            spark.lineCap = .round
+            actionPropsGroup.addSublayer(spark)
+        }
+
+        // 4 celebratory ink sparks for .happy
+        container.addSublayer(happySparksGroup)
+        for spark in happySparks {
+            spark.fillColor = nil
+            spark.lineCap = .round
+            happySparksGroup.addSublayer(spark)
         }
 
         // Sleep z z and puzzled ?
@@ -310,13 +345,13 @@ public final class CueMarkView: NSView {
         cardCorner = max(2.2, cardW * 0.14)
         let strokeW = max(1.2, s < 26 ? cardW * 0.095 : cardW * 0.075)
         let ruleY = cardRect.minY + cardRect.height * 0.21
-        let ruleW = max(1.6, cardW * 0.092)
+        baseRuleWidth = max(1.6, cardW * 0.092)
 
         cardGroup.bounds = CGRect(origin: .zero, size: size)
         cardGroup.position = CGPoint(x: size.width / 2, y: size.height / 2)
 
-        // Anchor eyesGroup on the eyes' vertical midline so natural blinks scale cleanly in place
-        let eyeMidY = cardRect.minY + cardRect.height * 0.48
+        // Anchor eyesGroup on the eyes' vertical midline so natural double-blinks scale cleanly in place
+        let eyeMidY = cardRect.minY + cardRect.height * 0.50
         eyesGroup.bounds = CGRect(origin: .zero, size: size)
         eyesGroup.anchorPoint = CGPoint(x: 0.5, y: size.height > 0 ? eyeMidY / size.height : 0.5)
         eyesGroup.position = CGPoint(x: size.width / 2, y: eyeMidY)
@@ -334,7 +369,7 @@ public final class CueMarkView: NSView {
         rulePath.move(to: CGPoint(x: cardRect.minX - 2, y: ruleY))
         rulePath.addLine(to: CGPoint(x: cardRect.maxX + 2, y: ruleY))
         redRule.path = rulePath
-        redRule.lineWidth = ruleW
+        redRule.lineWidth = baseRuleWidth
 
         // Hard 50% checkerboard offset shadow only at >= 40 pt
         if s >= 40 {
@@ -353,18 +388,21 @@ public final class CueMarkView: NSView {
             shadowLayer.contents = nil
         }
 
-        // Small red checkmark tucked neatly on Cue's right cheek (never covering eyes!)
-        let checkSize = cardW * 0.24
+        // Small crisp red checkmark tucked neatly on Cue's right cheek (never covering eyes!)
+        let checkSize = cardW * 0.23
         let checkRect = CGRect(
-            x: cardRect.maxX - checkSize - cardW * 0.09,
-            y: cardRect.minY + cardH * 0.62,
+            x: cardRect.maxX - checkSize - cardW * 0.08,
+            y: cardRect.minY + cardH * 0.65,
             width: checkSize,
             height: checkSize
         )
-        cheekCheckLayer.path = CueScribblePen.checkmark(in: checkRect, wobble: 0.25, seed: CueTheme.seed(for: "cue.cheek.check"))
-        cheekCheckLayer.lineWidth = max(1.5, cardW * 0.068)
+        cheekCheckLayer.bounds = CGRect(origin: .zero, size: size)
+        cheekCheckLayer.anchorPoint = CGPoint(x: checkRect.midX / size.width, y: checkRect.midY / size.height)
+        cheekCheckLayer.position = CGPoint(x: checkRect.midX, y: checkRect.midY)
+        cheekCheckLayer.path = CueScribblePen.checkmark(in: checkRect, wobble: 0.22, seed: CueTheme.seed(for: "cue.cheek.check"))
+        cheekCheckLayer.lineWidth = max(1.4, cardW * 0.068)
 
-        // Peeking fingertips along the bottom edge
+        // Peeking fingertips along the bottom edge (matching CueFingersView)
         let fingerW = max(3.5, cardW * 0.16)
         let fingerH = max(4.5, cardW * 0.20)
         let fingerY = cardRect.maxY - fingerH * 0.42
@@ -376,32 +414,76 @@ public final class CueMarkView: NSView {
         leftFinger.lineWidth = fingerStroke
         rightFinger.lineWidth = fingerStroke
 
-        // Acoustic ink ribbons curving around left/right edges for .listening
-        ribbonsLayer.frame = CGRect(origin: .zero, size: size)
-        let ribbonCenter = CGPoint(x: cardRect.midX, y: cardRect.midY)
-        for (i, arc) in ribbonArcs.enumerated() {
-            let r = cardW * (0.64 + CGFloat(i) * 0.15)
+        // 3 clean minimal hand-drawn concentric sound arcs `) ) )` beside Cue for .listening
+        soundArcsLayer.frame = CGRect(origin: .zero, size: size)
+        let arcOrigin = CGPoint(x: cardRect.maxX - cardW * 0.06, y: cardRect.midY)
+        for (i, arc) in soundArcs.enumerated() {
+            let r = cardW * (0.20 + CGFloat(i) * 0.13)
+            arc.bounds = CGRect(origin: .zero, size: size)
+            arc.anchorPoint = CGPoint(x: arcOrigin.x / size.width, y: arcOrigin.y / size.height)
+            arc.position = arcOrigin
             arc.path = CueScribblePen.acousticRibbon(
-                center: ribbonCenter,
+                center: arcOrigin,
                 radius: r,
-                startAngle: -.pi * 0.28,
-                endAngle: .pi * 0.24,
-                wobble: 0.55,
-                seed: CueTheme.seed(for: "cue.ribbon.\(i)")
+                startAngle: -.pi * 0.23,
+                endAngle: .pi * 0.23,
+                wobble: 0.25,
+                seed: CueTheme.seed(for: "cue.soundarc.\(i)")
             )
-            arc.lineWidth = max(1.1, strokeW * 0.62)
+            arc.lineWidth = max(1.1, strokeW * (0.64 - CGFloat(i) * 0.06))
         }
 
-        // Speed ticks for .acting
-        let tickPath = CGMutablePath()
-        for idx in 0..<3 {
-            let y = cardRect.minY + cardH * (0.34 + CGFloat(idx) * 0.18)
-            let len = cardW * (idx == 1 ? 0.18 : 0.12)
-            tickPath.move(to: CGPoint(x: cardRect.minX - cardW * 0.12, y: y))
-            tickPath.addLine(to: CGPoint(x: cardRect.minX - cardW * 0.12 - len, y: y + len * 0.2))
+        // Corner red click-pulse + 3 crisp ink sparks for .acting
+        actionPropsGroup.frame = CGRect(origin: .zero, size: size)
+        let pulseCenter = CGPoint(x: cardRect.maxX + cardW * 0.06, y: cardRect.maxY - cardH * 0.10)
+        let pulseR = max(2.2, cardW * 0.11)
+        clickPulseRing.bounds = CGRect(origin: .zero, size: size)
+        clickPulseRing.anchorPoint = CGPoint(x: pulseCenter.x / size.width, y: pulseCenter.y / size.height)
+        clickPulseRing.position = pulseCenter
+        clickPulseRing.path = CGPath(
+            ellipseIn: CGRect(x: pulseCenter.x - pulseR, y: pulseCenter.y - pulseR, width: pulseR * 2, height: pulseR * 2),
+            transform: nil
+        )
+        clickPulseRing.lineWidth = max(1.2, strokeW * 0.65)
+
+        let actionSparkAngles: [CGFloat] = [-.pi * 0.18, .pi * 0.16, .pi * 0.48]
+        for (i, spark) in actionSparks.enumerated() {
+            let angle = actionSparkAngles[i]
+            let r0 = pulseR * 1.15
+            let r1 = pulseR * 1.95
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: pulseCenter.x + cos(angle) * r0, y: pulseCenter.y + sin(angle) * r0))
+            p.addLine(to: CGPoint(x: pulseCenter.x + cos(angle) * r1, y: pulseCenter.y + sin(angle) * r1))
+            spark.bounds = CGRect(origin: .zero, size: size)
+            spark.anchorPoint = CGPoint(x: pulseCenter.x / size.width, y: pulseCenter.y / size.height)
+            spark.position = pulseCenter
+            spark.path = p
+            spark.lineWidth = max(1.1, strokeW * 0.58)
         }
-        speedTicks.path = tickPath
-        speedTicks.lineWidth = max(1.2, strokeW * 0.65)
+
+        // 4 crisp celebratory ink sparks around Cue for .happy
+        happySparksGroup.frame = CGRect(origin: .zero, size: size)
+        let sparkSpecs: [(origin: CGPoint, angle: CGFloat)] = [
+            (CGPoint(x: cardRect.minX - cardW * 0.04, y: cardRect.minY + cardH * 0.08), -.pi * 0.78),
+            (CGPoint(x: cardRect.maxX + cardW * 0.04, y: cardRect.minY + cardH * 0.04), -.pi * 0.24),
+            (CGPoint(x: cardRect.minX - cardW * 0.08, y: cardRect.midY + cardH * 0.06), .pi * 0.92),
+            (CGPoint(x: cardRect.maxX + cardW * 0.08, y: cardRect.midY - cardH * 0.04), .pi * 0.08)
+        ]
+        let sparkLen = max(2.4, cardW * 0.14)
+        for (i, spark) in happySparks.enumerated() {
+            let spec = sparkSpecs[i]
+            let p = CGMutablePath()
+            p.move(to: spec.origin)
+            p.addLine(to: CGPoint(
+                x: spec.origin.x + cos(spec.angle) * sparkLen,
+                y: spec.origin.y + sin(spec.angle) * sparkLen
+            ))
+            spark.bounds = CGRect(origin: .zero, size: size)
+            spark.anchorPoint = CGPoint(x: spec.origin.x / size.width, y: spec.origin.y / size.height)
+            spark.position = spec.origin
+            spark.path = p
+            spark.lineWidth = max(1.1, strokeW * 0.60)
+        }
 
         // Thought cloud rising from top-right for .thinking
         let b1R = max(1.6, cardW * 0.05)
@@ -411,6 +493,9 @@ public final class CueMarkView: NSView {
         thoughtBubble1.path = CGPath(ellipseIn: CGRect(x: b1Center.x - b1R, y: b1Center.y - b1R, width: b1R * 2, height: b1R * 2), transform: nil)
         thoughtBubble2.path = CGPath(ellipseIn: CGRect(x: b2Center.x - b2R, y: b2Center.y - b2R, width: b2R * 2, height: b2R * 2), transform: nil)
         let cloudRect = CGRect(x: cardRect.maxX - cardW * 0.10, y: max(1, cardRect.minY - cardH * 0.30), width: cardW * 0.42, height: cardH * 0.24)
+        thoughtGroup.bounds = CGRect(origin: .zero, size: size)
+        thoughtGroup.anchorPoint = CGPoint(x: cloudRect.midX / size.width, y: cloudRect.midY / size.height)
+        thoughtGroup.position = CGPoint(x: cloudRect.midX, y: cloudRect.midY)
         thoughtCloud.path = CueScribblePen.thoughtCloud(in: cloudRect, wobble: 0.35, seed: CueTheme.seed(for: "cue.thought"))
         let cloudStroke = max(1.0, strokeW * 0.65)
         for b in [thoughtBubble1, thoughtBubble2, thoughtCloud] { b.lineWidth = cloudStroke }
@@ -453,15 +538,16 @@ public final class CueMarkView: NSView {
         redRule.strokeColor = accentColor
         leftHighlight.fillColor = cardColor
         rightHighlight.fillColor = cardColor
-        mouthLayer.strokeColor = inkColor
         cheekCheckLayer.strokeColor = accentColor
 
         for finger in [leftFinger, rightFinger] {
             finger.fillColor = cardColor
             finger.strokeColor = inkColor
         }
-        for arc in ribbonArcs { arc.strokeColor = accentColor }
-        speedTicks.strokeColor = inkColor
+        for arc in soundArcs { arc.strokeColor = accentColor }
+        clickPulseRing.strokeColor = accentColor
+        for spark in actionSparks { spark.strokeColor = inkColor }
+        for spark in happySparks { spark.strokeColor = inkColor }
         for b in [thoughtBubble1, thoughtBubble2, thoughtCloud] {
             b.fillColor = cardColor
             b.strokeColor = inkColor
@@ -489,80 +575,132 @@ public final class CueMarkView: NSView {
         let dark = CueTheme.Swatch.isDark(effectiveAppearance)
         let inkColor = CueTheme.Swatches.ink.cgColor(dark: dark)
 
+        // Exact Option 1 eye proportions: 196×252 vertical oval + single 96×96 paper circle highlight
         let eyeW = cardRect.width * 0.24
-        let eyeH = cardRect.height * 0.255
-        let eyeY = cardRect.minY + cardRect.height * 0.48
+        let eyeH = eyeW * Self.eyeAspectRatio
+        let eyeY = cardRect.minY + cardRect.height * 0.50
         let lx = cardRect.minX + cardRect.width * 0.31
         let rx = cardRect.minX + cardRect.width * 0.69
         let strokeW = max(1.3, cardRect.width * 0.072)
 
         // Reset accessory visibility
-        ribbonsLayer.isHidden = pose != .listening
+        soundArcsLayer.isHidden = pose != .listening
         thoughtGroup.isHidden = pose != .thinking
-        speedTicks.isHidden = pose != .acting
+        actionPropsGroup.isHidden = pose != .acting
         fingertipsGroup.isHidden = pose != .confirming
         cheekCheckLayer.isHidden = pose != .happy
+        happySparksGroup.isHidden = pose != .happy
         sleepZ1.isHidden = pose != .sleeping
         sleepZ2.isHidden = pose != .sleeping
         puzzledMark.isHidden = pose != .puzzled
 
-        // Tilt per pose
+        // Tilt per pose (matching a3 v6)
         switch pose {
         case .resting: baseTilt = -6 * .pi / 180
         case .sleeping: baseTilt = -6 * .pi / 180
-        case .listening: baseTilt = -2 * .pi / 180
+        case .listening: baseTilt = -3 * .pi / 180
         case .thinking: baseTilt = -5 * .pi / 180
-        case .acting: baseTilt = -8 * .pi / 180
+        case .acting: baseTilt = -7 * .pi / 180
         case .confirming: baseTilt = 0
         case .happy: baseTilt = -4 * .pi / 180
-        case .puzzled: baseTilt = 7 * .pi / 180
+        case .puzzled: baseTilt = 8 * .pi / 180
         }
+
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         cardGroup.transform = CATransform3DMakeRotation(baseTilt, 0, 0, 1)
+        eyesGroup.transform = CATransform3DIdentity
+        redRule.lineWidth = baseRuleWidth
+        cheekCheckLayer.transform = CATransform3DIdentity
+        thoughtGroup.transform = CATransform3DIdentity
+        clickPulseRing.transform = CATransform3DIdentity
+        clickPulseRing.opacity = 1
+        for (i, arc) in soundArcs.enumerated() {
+            arc.transform = CATransform3DIdentity
+            arc.opacity = Float(0.75 - Double(i) * 0.18)
+        }
+        for spark in actionSparks {
+            spark.transform = CATransform3DIdentity
+            spark.opacity = 1
+        }
+        for spark in happySparks {
+            spark.transform = CATransform3DIdentity
+            spark.opacity = 1
+        }
+        sleepZ1.opacity = 1
+        sleepZ2.opacity = 1
         CATransaction.commit()
 
-        let gazeShift: CGPoint = {
-            switch pose {
-            case .thinking: return CGPoint(x: eyeW * 0.16, y: -eyeH * 0.14)
-            case .acting: return CGPoint(x: eyeW * 0.08, y: eyeH * 0.05)
-            case .puzzled: return CGPoint(x: eyeW * 0.12, y: -eyeH * 0.08)
-            default: return .zero
-            }
-        }()
-
-        // Configure eyes & mouth per pose
-        mouthLayer.path = nil
+        // Configure 100% mouthless eyes per pose
         switch pose {
         case .resting:
-            // Awake, alert, and friendly: open vertical oval eyes + subtle warm smile
-            setOpenOvalEyes(eyeW: eyeW, eyeH: eyeH, eyeY: eyeY, lx: lx, rx: rx, gaze: .zero, inkColor: inkColor)
-            let smile = CGMutablePath()
-            let my = eyeY + eyeH * 0.58
-            smile.move(to: CGPoint(x: cardRect.midX - cardRect.width * 0.11, y: my))
-            smile.addQuadCurve(
-                to: CGPoint(x: cardRect.midX + cardRect.width * 0.11, y: my),
-                control: CGPoint(x: cardRect.midX, y: my + eyeH * 0.17)
-            )
-            mouthLayer.path = smile
-            mouthLayer.lineWidth = strokeW * 0.78
+            // Awake, alert, friendly: Option 1 vertical oval eyes + single large paper highlight
+            setOption1Eyes(eyeW: eyeW, eyeH: eyeH, eyeY: eyeY, lx: lx, rx: rx, inkColor: inkColor)
 
-        case .sleeping:
-            // Closed sleepy arcs (︶ ︶)
-            for (layer, highlight, x) in [(leftEye, leftHighlight, lx), (rightEye, rightHighlight, rx)] {
-                let p = CGMutablePath()
-                p.move(to: CGPoint(x: x - eyeW * 0.44, y: eyeY))
-                p.addQuadCurve(to: CGPoint(x: x + eyeW * 0.44, y: eyeY), control: CGPoint(x: x, y: eyeY + eyeH * 0.18))
-                layer.path = p
-                layer.fillColor = nil
-                layer.strokeColor = inkColor
-                layer.lineWidth = strokeW
-                layer.lineCap = .round
-                highlight.isHidden = true
-            }
+        case .listening:
+            // Clean attentive Option 1 eyes
+            setOption1Eyes(eyeW: eyeW, eyeH: eyeH, eyeY: eyeY, lx: lx, rx: rx, inkColor: inkColor)
+
+        case .thinking:
+            // Option 1 highlights glancing up-right toward the rising Scribble thought cloud
+            setOption1Eyes(
+                eyeW: eyeW,
+                eyeH: eyeH,
+                eyeY: eyeY,
+                lx: lx,
+                rx: rx,
+                gaze: CGPoint(x: eyeW * 0.08, y: -eyeH * 0.06),
+                highlightShift: CGPoint(x: eyeW * 0.10, y: -eyeH * 0.09),
+                inkColor: inkColor
+            )
+
+        case .acting:
+            // Friendly, upbeat, round, wide, and eager Option 1 eyes (NEVER angry or furrowed!)
+            setOption1Eyes(
+                eyeW: eyeW * 1.05,
+                eyeH: eyeH * 1.05,
+                eyeY: eyeY,
+                lx: lx,
+                rx: rx,
+                gaze: CGPoint(x: eyeW * 0.07, y: eyeH * 0.03),
+                highlightShift: CGPoint(x: eyeW * 0.05, y: 0),
+                inkColor: inkColor
+            )
+
+        case .confirming:
+            // Bright attentive Option 1 eyes peeking over the card edge
+            setOption1Eyes(
+                eyeW: eyeW * 1.02,
+                eyeH: eyeH * 1.02,
+                eyeY: eyeY,
+                lx: lx,
+                rx: rx,
+                inkColor: inkColor
+            )
+
+        case .puzzled:
+            // Expressive asymmetric curious eyes: left eye wide, right eye slightly smaller, both Option 1
+            setSingleOption1Eye(
+                layer: leftEye,
+                highlight: leftHighlight,
+                center: CGPoint(x: lx + eyeW * 0.05, y: eyeY - eyeH * 0.03),
+                width: eyeW * 1.07,
+                height: eyeH * 1.07,
+                highlightShift: CGPoint(x: eyeW * 0.05, y: -eyeH * 0.04),
+                inkColor: inkColor
+            )
+            setSingleOption1Eye(
+                layer: rightEye,
+                highlight: rightHighlight,
+                center: CGPoint(x: rx + eyeW * 0.05, y: eyeY + eyeH * 0.02),
+                width: eyeW * 0.84,
+                height: eyeH * 0.84,
+                highlightShift: CGPoint(x: eyeW * 0.04, y: -eyeH * 0.03),
+                inkColor: inkColor
+            )
 
         case .happy:
-            // Joyful ^ ^ eyes + warm smile + small red checkmark on right cheek
+            // Joyful ^ ^ eyes + small red checkmark on right cheek + 4 ink sparks (no mouth!)
             for (layer, highlight, x) in [(leftEye, leftHighlight, lx), (rightEye, rightHighlight, rx)] {
                 let p = CGMutablePath()
                 p.move(to: CGPoint(x: x - eyeW * 0.42, y: eyeY + eyeH * 0.08))
@@ -574,81 +712,103 @@ public final class CueMarkView: NSView {
                 layer.lineCap = .round
                 highlight.isHidden = true
             }
-            let smile = CGMutablePath()
-            let my = eyeY + eyeH * 0.56
-            smile.move(to: CGPoint(x: cardRect.midX - cardRect.width * 0.16, y: my))
-            smile.addQuadCurve(
-                to: CGPoint(x: cardRect.midX + cardRect.width * 0.16, y: my),
-                control: CGPoint(x: cardRect.midX, y: my + eyeH * 0.28)
-            )
-            mouthLayer.path = smile
-            mouthLayer.lineWidth = strokeW * 0.85
 
-        case .puzzled:
-            setOpenOvalEyes(eyeW: eyeW, eyeH: eyeH, eyeY: eyeY, lx: lx, rx: rx, gaze: gazeShift, inkColor: inkColor)
-            let wavy = CGMutablePath()
-            let my = eyeY + eyeH * 0.58
-            let mw = cardRect.width * 0.20
-            wavy.move(to: CGPoint(x: cardRect.midX - mw / 2, y: my))
-            wavy.addCurve(
-                to: CGPoint(x: cardRect.midX + mw / 2, y: my),
-                control1: CGPoint(x: cardRect.midX - mw / 6, y: my - eyeH * 0.12),
-                control2: CGPoint(x: cardRect.midX + mw / 6, y: my + eyeH * 0.12)
-            )
-            mouthLayer.path = wavy
-            mouthLayer.lineWidth = strokeW * 0.78
-
-        default:
-            setOpenOvalEyes(eyeW: eyeW, eyeH: eyeH, eyeY: eyeY, lx: lx, rx: rx, gaze: gazeShift, inkColor: inkColor)
+        case .sleeping:
+            // Soft closed sleepy arcs (︶ ︶) — paused/off only
+            for (layer, highlight, x) in [(leftEye, leftHighlight, lx), (rightEye, rightHighlight, rx)] {
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: x - eyeW * 0.44, y: eyeY))
+                p.addQuadCurve(to: CGPoint(x: x + eyeW * 0.44, y: eyeY), control: CGPoint(x: x, y: eyeY + eyeH * 0.18))
+                layer.path = p
+                layer.fillColor = nil
+                layer.strokeColor = inkColor
+                layer.lineWidth = strokeW
+                layer.lineCap = .round
+                highlight.isHidden = true
+            }
         }
     }
 
-    private func setOpenOvalEyes(
+    private func setOption1Eyes(
         eyeW: CGFloat,
         eyeH: CGFloat,
         eyeY: CGFloat,
         lx: CGFloat,
         rx: CGFloat,
-        gaze: CGPoint,
+        gaze: CGPoint = .zero,
+        highlightShift: CGPoint = .zero,
         inkColor: CGColor
     ) {
-        let hiR = eyeW * 0.24
-        for (layer, highlight, x) in [(leftEye, leftHighlight, lx), (rightEye, rightHighlight, rx)] {
-            let ex = x + gaze.x
-            let ey = eyeY + gaze.y
-            layer.path = CGPath(ellipseIn: CGRect(x: ex - eyeW / 2, y: ey - eyeH / 2, width: eyeW, height: eyeH), transform: nil)
-            layer.fillColor = inkColor
-            layer.strokeColor = nil
-            highlight.isHidden = false
-            highlight.path = CGPath(
-                ellipseIn: CGRect(
-                    x: ex + eyeW * 0.11 - hiR,
-                    y: ey - eyeH * 0.18 - hiR,
-                    width: hiR * 2,
-                    height: hiR * 2
-                ),
-                transform: nil
-            )
-        }
+        setSingleOption1Eye(
+            layer: leftEye,
+            highlight: leftHighlight,
+            center: CGPoint(x: lx + gaze.x, y: eyeY + gaze.y),
+            width: eyeW,
+            height: eyeH,
+            highlightShift: highlightShift,
+            inkColor: inkColor
+        )
+        setSingleOption1Eye(
+            layer: rightEye,
+            highlight: rightHighlight,
+            center: CGPoint(x: rx + gaze.x, y: eyeY + gaze.y),
+            width: eyeW,
+            height: eyeH,
+            highlightShift: highlightShift,
+            inkColor: inkColor
+        )
+    }
+
+    /// Draws one Option 1 eye: exact `196×252` vertical ink oval + ONE large `96×96` crisp paper circle highlight.
+    private func setSingleOption1Eye(
+        layer: CAShapeLayer,
+        highlight: CAShapeLayer,
+        center: CGPoint,
+        width: CGFloat,
+        height: CGFloat,
+        highlightShift: CGPoint,
+        inkColor: CGColor
+    ) {
+        layer.path = CGPath(
+            ellipseIn: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
+            transform: nil
+        )
+        layer.fillColor = inkColor
+        layer.strokeColor = nil
+
+        let hiD = width * Self.highlightWidthRatio
+        let hiR = hiD / 2
+        let hiCenterX = center.x + width * 0.10 + highlightShift.x
+        let hiCenterY = center.y - height * 0.16 + highlightShift.y
+        highlight.isHidden = false
+        highlight.path = CGPath(
+            ellipseIn: CGRect(x: hiCenterX - hiR, y: hiCenterY - hiR, width: hiD, height: hiD),
+            transform: nil
+        )
     }
 
     private func refreshAnimationState() {
         voiceSubscription = nil
-        let allLayers: [CALayer] = [cardGroup, eyesGroup, redRule, ribbonsLayer, thoughtGroup, speedTicks, sleepZ1, sleepZ2, puzzledMark] + ribbonArcs + thoughtDots
+        let allLayers: [CALayer] = [
+            cardGroup, eyesGroup, redRule, cheekCheckLayer,
+            soundArcsLayer, thoughtGroup, actionPropsGroup, clickPulseRing,
+            happySparksGroup, sleepZ1, sleepZ2, puzzledMark
+        ] + soundArcs + thoughtDots + actionSparks + happySparks
         allLayers.forEach { $0.removeAllAnimations() }
 
         guard !reduceMotion,
+              !isHidden,
               let window,
               window.occlusionState.contains(.visible)
         else { return }
 
         switch pose {
         case .resting:
-            // Gentle breathing float
+            // Buoyant gentle breathing float/bob
             let float = CABasicAnimation(keyPath: "transform.translation.y")
             float.fromValue = 0
-            float.toValue = -1.6
-            float.duration = 2.6
+            float.toValue = -1.8
+            float.duration = 2.4
             float.autoreverses = true
             float.repeatCount = .infinity
             float.timingFunction = CueMotion.softStartTimingFunction
@@ -656,50 +816,31 @@ public final class CueMarkView: NSView {
 
             let breath = CABasicAnimation(keyPath: "transform.scale")
             breath.fromValue = 1.0
-            breath.toValue = 1.02
-            breath.duration = 2.6
-            breath.autoreverses = true
-            breath.repeatCount = .infinity
-            breath.timingFunction = CueMotion.softStartTimingFunction
-            cardGroup.add(breath, forKey: "cue.motion")
-
-            // Natural eye blink every ~4.0 s
-            let blink = CAKeyframeAnimation(keyPath: "transform.scale.y")
-            blink.values = [1.0, 1.0, 0.08, 1.0, 1.0]
-            blink.keyTimes = [0.0, 0.92, 0.955, 0.985, 1.0]
-            blink.duration = 4.0
-            blink.repeatCount = .infinity
-            blink.timingFunctions = [
-                CAMediaTimingFunction(name: .linear),
-                CueMotion.fastStartTimingFunction,
-                CueMotion.softStartTimingFunction,
-                CAMediaTimingFunction(name: .linear)
-            ]
-            eyesGroup.add(blink, forKey: "cue.blink")
-
-        case .sleeping:
-            let breath = CABasicAnimation(keyPath: "transform.scale")
-            breath.fromValue = 1.0
-            breath.toValue = 1.03
+            breath.toValue = 1.022
             breath.duration = 2.4
             breath.autoreverses = true
             breath.repeatCount = .infinity
             breath.timingFunction = CueMotion.softStartTimingFunction
             cardGroup.add(breath, forKey: "cue.motion")
 
-            for (idx, z) in [sleepZ1, sleepZ2].enumerated() {
-                let drift = CABasicAnimation(keyPath: "transform.translation.y")
-                drift.fromValue = 0
-                drift.toValue = -4
-                drift.duration = 1.8
-                drift.autoreverses = true
-                drift.repeatCount = .infinity
-                drift.timeOffset = Double(idx) * 0.6
-                drift.timingFunction = CueMotion.softStartTimingFunction
-                z.add(drift, forKey: "cue.z")
-            }
+            // Natural occasional double-blink (~4.0 s cycle)
+            let doubleBlink = CAKeyframeAnimation(keyPath: "transform.scale.y")
+            doubleBlink.values = [1.0, 1.0, 0.08, 1.0, 0.08, 1.0, 1.0]
+            doubleBlink.keyTimes = [0.0, 0.84, 0.87, 0.90, 0.93, 0.96, 1.0]
+            doubleBlink.duration = 4.0
+            doubleBlink.repeatCount = .infinity
+            doubleBlink.timingFunctions = [
+                CAMediaTimingFunction(name: .linear),
+                CueMotion.fastStartTimingFunction,
+                CueMotion.softStartTimingFunction,
+                CueMotion.fastStartTimingFunction,
+                CueMotion.softStartTimingFunction,
+                CAMediaTimingFunction(name: .linear)
+            ]
+            eyesGroup.add(doubleBlink, forKey: "cue.blink")
 
         case .listening:
+            // Clean voice-synced sound arcs `) ) )`, subtle eye lift, and warm red top-rule pulse
             voiceSubscription = VoiceMeterState.shared.$level
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] level in
@@ -707,38 +848,144 @@ public final class CueMarkView: NSView {
                     let v = CGFloat(max(0, min(1, level)))
                     CATransaction.begin()
                     CATransaction.setAnimationDuration(CueMotion.Timing.barIn)
-                    self.redRule.lineWidth = max(1.6, self.cardRect.width * (0.092 + v * 0.04))
-                    for (i, arc) in self.ribbonArcs.enumerated() {
-                        let s = 0.9 + v * (0.14 + CGFloat(i) * 0.08)
-                        arc.opacity = Float(0.35 + v * 0.65)
+                    self.redRule.lineWidth = max(1.6, self.cardRect.width * (0.092 + v * 0.045))
+                    let eyeLift = -v * self.cardRect.height * 0.032
+                    self.eyesGroup.transform = CATransform3DMakeTranslation(0, eyeLift, 0)
+                    for (i, arc) in self.soundArcs.enumerated() {
+                        let baseScale: CGFloat = 0.92 + CGFloat(i) * 0.02
+                        let s = baseScale + v * (0.14 + CGFloat(i) * 0.07)
+                        let baseAlpha = 0.42 - Double(i) * 0.10
+                        arc.opacity = Float(min(1.0, baseAlpha + Double(v) * (0.58 + Double(i) * 0.06)))
                         arc.transform = CATransform3DMakeScale(s, s, 1)
                     }
                     CATransaction.commit()
                 }
 
         case .thinking:
+            // Playful gentle side-to-side sway around baseTilt
+            let sway = CABasicAnimation(keyPath: "transform.rotation.z")
+            sway.fromValue = baseTilt - 0.045
+            sway.toValue = baseTilt + 0.045
+            sway.duration = 1.6
+            sway.autoreverses = true
+            sway.repeatCount = .infinity
+            sway.timingFunction = CueMotion.softStartTimingFunction
+            cardGroup.add(sway, forKey: "cue.sway")
+
+            let bob = CABasicAnimation(keyPath: "transform.translation.y")
+            bob.fromValue = 0
+            bob.toValue = -1.2
+            bob.duration = 1.6
+            bob.autoreverses = true
+            bob.repeatCount = .infinity
+            bob.timingFunction = CueMotion.softStartTimingFunction
+            cardGroup.add(bob, forKey: "cue.thinkBob")
+
+            // Subtle hand-drawn boil on the thought cloud
+            let boil = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+            boil.values = [0.0, 0.025, -0.02, 0.015, 0.0]
+            boil.keyTimes = [0.0, 0.25, 0.5, 0.75, 1.0]
+            boil.duration = 0.9
+            boil.repeatCount = .infinity
+            boil.calculationMode = .discrete
+            thoughtGroup.add(boil, forKey: "cue.boil")
+
+            // Staggered animated dots inside thought cloud
             for (idx, dot) in thoughtDots.enumerated() {
                 let bounce = CABasicAnimation(keyPath: "opacity")
-                bounce.fromValue = 0.25
+                bounce.fromValue = 0.22
                 bounce.toValue = 1.0
-                bounce.duration = 0.75
+                bounce.duration = 0.72
                 bounce.autoreverses = true
                 bounce.repeatCount = .infinity
-                bounce.timeOffset = Double(idx) * 0.22
+                bounce.timeOffset = Double(idx) * 0.20
                 bounce.timingFunction = CueMotion.fastStartTimingFunction
                 dot.add(bounce, forKey: "cue.think")
             }
 
         case .acting:
-            let lunge = CAKeyframeAnimation(keyPath: "transform.translation.x")
-            lunge.values = [0, 2.2, -1.0, 0]
-            lunge.keyTimes = [0, 0.35, 0.72, 1]
-            lunge.duration = 0.85
-            lunge.repeatCount = .infinity
-            lunge.timingFunctions = [CueMotion.fastStartTimingFunction, CueMotion.exitTimingFunction, CueMotion.fastStartTimingFunction]
-            cardGroup.add(lunge, forKey: "cue.act")
+            // Playful forward tap-hop with volume-preserving squash-and-stretch
+            let cycle = 0.95
+            let hopY = CAKeyframeAnimation(keyPath: "transform.translation.y")
+            hopY.values = [0, 0.8, -3.2, 0.6, 0]
+            hopY.keyTimes = [0, 0.16, 0.42, 0.68, 1]
+            hopY.duration = cycle
+            hopY.repeatCount = .infinity
+            hopY.timingFunctions = [
+                CueMotion.softStartTimingFunction,
+                CueMotion.fastStartTimingFunction,
+                CueMotion.exitTimingFunction,
+                CueMotion.softStartTimingFunction
+            ]
+            cardGroup.add(hopY, forKey: "cue.actY")
+
+            let tapX = CAKeyframeAnimation(keyPath: "transform.translation.x")
+            tapX.values = [0, -0.5, 2.2, 0.4, 0]
+            tapX.keyTimes = [0, 0.16, 0.42, 0.68, 1]
+            tapX.duration = cycle
+            tapX.repeatCount = .infinity
+            tapX.timingFunctions = [
+                CueMotion.softStartTimingFunction,
+                CueMotion.fastStartTimingFunction,
+                CueMotion.exitTimingFunction,
+                CueMotion.softStartTimingFunction
+            ]
+            cardGroup.add(tapX, forKey: "cue.actX")
+
+            let squashX = CAKeyframeAnimation(keyPath: "transform.scale.x")
+            squashX.values = [1.0, 1.06, 0.95, 1.04, 1.0]
+            squashX.keyTimes = [0, 0.16, 0.42, 0.68, 1]
+            squashX.duration = cycle
+            squashX.repeatCount = .infinity
+            cardGroup.add(squashX, forKey: "cue.actSX")
+
+            let squashY = CAKeyframeAnimation(keyPath: "transform.scale.y")
+            squashY.values = [1.0, 0.94, 1.06, 0.96, 1.0]
+            squashY.keyTimes = [0, 0.16, 0.42, 0.68, 1]
+            squashY.duration = cycle
+            squashY.repeatCount = .infinity
+            cardGroup.add(squashY, forKey: "cue.actSY")
+
+            // Crisp corner red click-pulse expanding on tap
+            let pulseScale = CAKeyframeAnimation(keyPath: "transform.scale")
+            pulseScale.values = [0.45, 0.45, 1.35, 1.55, 0.45]
+            pulseScale.keyTimes = [0, 0.34, 0.68, 0.88, 1]
+            pulseScale.duration = cycle
+            pulseScale.repeatCount = .infinity
+            pulseScale.timingFunctions = [
+                CAMediaTimingFunction(name: .linear),
+                CueMotion.fastStartTimingFunction,
+                CueMotion.exitTimingFunction,
+                CAMediaTimingFunction(name: .linear)
+            ]
+            clickPulseRing.add(pulseScale, forKey: "cue.pulseScale")
+
+            let pulseOpacity = CAKeyframeAnimation(keyPath: "opacity")
+            pulseOpacity.values = [0.0, 0.0, 0.95, 0.0, 0.0]
+            pulseOpacity.keyTimes = [0, 0.34, 0.46, 0.86, 1]
+            pulseOpacity.duration = cycle
+            pulseOpacity.repeatCount = .infinity
+            clickPulseRing.add(pulseOpacity, forKey: "cue.pulseOpacity")
+
+            // Crisp ink sparks popping outward on tap
+            for spark in actionSparks {
+                let sScale = CAKeyframeAnimation(keyPath: "transform.scale")
+                sScale.values = [0.5, 0.5, 1.18, 1.25, 0.5]
+                sScale.keyTimes = [0, 0.36, 0.62, 0.84, 1]
+                sScale.duration = cycle
+                sScale.repeatCount = .infinity
+                spark.add(sScale, forKey: "cue.sparkScale")
+
+                let sAlpha = CAKeyframeAnimation(keyPath: "opacity")
+                sAlpha.values = [0.0, 0.0, 1.0, 0.0, 0.0]
+                sAlpha.keyTimes = [0, 0.36, 0.50, 0.84, 1]
+                sAlpha.duration = cycle
+                sAlpha.repeatCount = .infinity
+                spark.add(sAlpha, forKey: "cue.sparkOpacity")
+            }
 
         case .confirming:
+            // Attentive gentle perk-up while fingertips grip the card edge
             let perk = CABasicAnimation(keyPath: "transform.translation.y")
             perk.fromValue = 0
             perk.toValue = -1.6
@@ -749,23 +996,128 @@ public final class CueMarkView: NSView {
             cardGroup.add(perk, forKey: "cue.confirm")
 
         case .happy:
-            let hop = CAKeyframeAnimation(keyPath: "transform.translation.y")
-            hop.values = [0, -3.5, 0]
-            hop.keyTimes = [0, 0.45, 1]
-            hop.duration = 0.9
-            hop.repeatCount = .infinity
-            hop.timingFunctions = [CueMotion.fastStartTimingFunction, CueMotion.exitTimingFunction]
-            cardGroup.add(hop, forKey: "cue.happy")
+            // Celebratory squash-and-stretch double-hop + cheek checkmark recoil dip + 4 ink sparks
+            let cycle = 1.45
+            let doubleHopY = CAKeyframeAnimation(keyPath: "transform.translation.y")
+            doubleHopY.values = [0, 0.9, -4.0, 0.8, -2.8, 1.1, 0, 0]
+            doubleHopY.keyTimes = [0, 0.10, 0.26, 0.42, 0.56, 0.72, 0.84, 1.0]
+            doubleHopY.duration = cycle
+            doubleHopY.repeatCount = .infinity
+            cardGroup.add(doubleHopY, forKey: "cue.happyY")
+
+            let doubleHopSX = CAKeyframeAnimation(keyPath: "transform.scale.x")
+            doubleHopSX.values = [1.0, 1.07, 0.94, 1.06, 0.95, 1.06, 1.0, 1.0]
+            doubleHopSX.keyTimes = [0, 0.10, 0.26, 0.42, 0.56, 0.72, 0.84, 1.0]
+            doubleHopSX.duration = cycle
+            doubleHopSX.repeatCount = .infinity
+            cardGroup.add(doubleHopSX, forKey: "cue.happySX")
+
+            let doubleHopSY = CAKeyframeAnimation(keyPath: "transform.scale.y")
+            doubleHopSY.values = [1.0, 0.93, 1.07, 0.94, 1.05, 0.94, 1.0, 1.0]
+            doubleHopSY.keyTimes = [0, 0.10, 0.26, 0.42, 0.56, 0.72, 0.84, 1.0]
+            doubleHopSY.duration = cycle
+            doubleHopSY.repeatCount = .infinity
+            cardGroup.add(doubleHopSY, forKey: "cue.happySY")
+
+            let wiggle = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+            wiggle.values = [baseTilt, baseTilt - 0.045, baseTilt + 0.045, baseTilt - 0.02, baseTilt, baseTilt]
+            wiggle.keyTimes = [0, 0.22, 0.50, 0.70, 0.84, 1.0]
+            wiggle.duration = cycle
+            wiggle.repeatCount = .infinity
+            cardGroup.add(wiggle, forKey: "cue.happyRot")
+
+            // Red cheek checkmark stamps in with crisp pop right before recoil dip
+            let checkPop = CAKeyframeAnimation(keyPath: "transform.scale")
+            checkPop.values = [0.88, 1.16, 1.0, 1.0]
+            checkPop.keyTimes = [0, 0.66, 0.80, 1.0]
+            checkPop.duration = cycle
+            checkPop.repeatCount = .infinity
+            cheekCheckLayer.add(checkPop, forKey: "cue.checkPop")
+
+            // 4 crisp ink sparks popping outward
+            for spark in happySparks {
+                let sScale = CAKeyframeAnimation(keyPath: "transform.scale")
+                sScale.values = [0.4, 1.25, 1.0, 0.4, 0.4]
+                sScale.keyTimes = [0, 0.28, 0.55, 0.78, 1.0]
+                sScale.duration = cycle
+                sScale.repeatCount = .infinity
+                spark.add(sScale, forKey: "cue.happySparkScale")
+
+                let sAlpha = CAKeyframeAnimation(keyPath: "opacity")
+                sAlpha.values = [0.0, 1.0, 0.85, 0.0, 0.0]
+                sAlpha.keyTimes = [0, 0.22, 0.52, 0.78, 1.0]
+                sAlpha.duration = cycle
+                sAlpha.repeatCount = .infinity
+                spark.add(sAlpha, forKey: "cue.happySparkAlpha")
+            }
 
         case .puzzled:
+            // Playful +8° double-take wiggle
+            let doubleTake = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+            doubleTake.values = [baseTilt, baseTilt + 0.06, baseTilt - 0.055, baseTilt + 0.045, baseTilt, baseTilt]
+            doubleTake.keyTimes = [0, 0.18, 0.36, 0.52, 0.68, 1.0]
+            doubleTake.duration = 2.0
+            doubleTake.repeatCount = .infinity
+            doubleTake.timingFunctions = [
+                CueMotion.fastStartTimingFunction,
+                CueMotion.fastStartTimingFunction,
+                CueMotion.softStartTimingFunction,
+                CueMotion.softStartTimingFunction,
+                CAMediaTimingFunction(name: .linear)
+            ]
+            cardGroup.add(doubleTake, forKey: "cue.puzzledTilt")
+
             let bob = CABasicAnimation(keyPath: "transform.translation.y")
             bob.fromValue = 0
-            bob.toValue = -2.5
-            bob.duration = 1.1
+            bob.toValue = -2.6
+            bob.duration = 1.05
             bob.autoreverses = true
             bob.repeatCount = .infinity
             bob.timingFunction = CueMotion.softStartTimingFunction
             puzzledMark.add(bob, forKey: "cue.puzzled")
+
+        case .sleeping:
+            // Slow peaceful breath + lazily drifting z z
+            let breath = CABasicAnimation(keyPath: "transform.scale")
+            breath.fromValue = 1.0
+            breath.toValue = 1.028
+            breath.duration = 3.2
+            breath.autoreverses = true
+            breath.repeatCount = .infinity
+            breath.timingFunction = CueMotion.softStartTimingFunction
+            cardGroup.add(breath, forKey: "cue.motion")
+
+            for (idx, z) in [sleepZ1, sleepZ2].enumerated() {
+                let driftY = CABasicAnimation(keyPath: "transform.translation.y")
+                driftY.fromValue = 0
+                driftY.toValue = -4.2
+                driftY.duration = 2.2
+                driftY.autoreverses = true
+                driftY.repeatCount = .infinity
+                driftY.timeOffset = Double(idx) * 0.75
+                driftY.timingFunction = CueMotion.softStartTimingFunction
+                z.add(driftY, forKey: "cue.zY")
+
+                let driftX = CABasicAnimation(keyPath: "transform.translation.x")
+                driftX.fromValue = 0
+                driftX.toValue = 1.6
+                driftX.duration = 2.2
+                driftX.autoreverses = true
+                driftX.repeatCount = .infinity
+                driftX.timeOffset = Double(idx) * 0.75
+                driftX.timingFunction = CueMotion.softStartTimingFunction
+                z.add(driftX, forKey: "cue.zX")
+
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 0.42
+                fade.toValue = 0.95
+                fade.duration = 2.2
+                fade.autoreverses = true
+                fade.repeatCount = .infinity
+                fade.timeOffset = Double(idx) * 0.75
+                fade.timingFunction = CueMotion.softStartTimingFunction
+                z.add(fade, forKey: "cue.zAlpha")
+            }
         }
     }
 
