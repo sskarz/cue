@@ -81,9 +81,9 @@ public final class PersonaFile: Sendable {
 
     /// Written to a new file. Notes in <!-- --> are for the person and are never sent.
     static let starter = """
-    <!-- How should Benson talk? Write it below in plain words, for example:
+    <!-- How should Cue talk? Write it below in plain words, for example:
     Speak like a calm ship's computer from an old film. Now and then, a dry joke.
-    It changes only how Benson words its replies, never what it does. -->
+    It changes only how Cue words its replies, never what it does. -->
 
     """
 

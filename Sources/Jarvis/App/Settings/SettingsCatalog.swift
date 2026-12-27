@@ -47,11 +47,11 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     public var summary: String {
         switch self {
         case .general: return "Startup, shortcuts, updates and memory."
-        case .voice: return "How Benson hears you and how it answers."
-        case .skills: return "Tasks Benson repeats when you say their name."
-        case .modelAndKeys: return "The model Benson thinks with and the keys it uses."
-        case .permissions: return "What macOS lets Benson do, and the browser extension."
-        case .privacy: return "What Benson can see, and when it asks first."
+        case .voice: return "How Cue hears you and how it answers."
+        case .skills: return "Tasks Cue repeats when you say their name."
+        case .modelAndKeys: return "The model Cue thinks with and the keys it uses."
+        case .permissions: return "What macOS lets Cue do, and the browser extension."
+        case .privacy: return "What Cue can see, and when it asks first."
         case .localModels: return "Models stored on this Mac, and the space they use."
         case .activity: return "Spending, the activity log and diagnostics."
         case .about: return "Version, links, credits and licences."
@@ -93,16 +93,16 @@ public enum SettingsIndex {
 
     // MARK: General
     public static let launchAtLogin = entry("general.launchAtLogin", "Launch at login", .general, ["startup", "login items", "start automatically", "open at login"])
-    public static let onOffShortcut = entry("general.onOffShortcut", "Turn Benson on or off shortcut", .general, ["hotkey", "keyboard", "on", "off", "listening", "microphone", "option b"])
+    public static let onOffShortcut = entry("general.onOffShortcut", "Turn Cue on or off shortcut", .general, ["hotkey", "keyboard", "on", "off", "listening", "microphone", "option b"])
     public static let muteShortcut = entry("general.muteShortcut", "Mute shortcut", .general, ["hotkey", "keyboard", "mute", "microphone", "option m"])
-    public static let commandBarShortcut = entry("general.commandBarShortcut", "Talk to Benson shortcut", .general, ["hotkey", "talk", "listen", "microphone", "command bar", "notch bar", "keyboard", "option space", "type a command"])
+    public static let commandBarShortcut = entry("general.commandBarShortcut", "Talk to Cue shortcut", .general, ["hotkey", "talk", "listen", "microphone", "command bar", "notch bar", "keyboard", "option space", "type a command"])
     public static let alwaysShowCommandBar = entry("general.alwaysShowCommandBar", "Always show command bar", .general, ["type bar", "resting bar", "idle", "top bar", "position", "drag", "move", "status pill"])
     public static let pushToTalk = entry("general.pushToTalk", "Push to talk", .general, ["hold to talk", "ptt", "fn", "globe", "right option", "key"])
     public static let pushToTalkMode = entry("general.pushToTalkMode", "Push-to-talk mode", .general, ["smart dictation", "voice command", "ptt"])
     public static let updateAutomatically = entry("general.updateAutomatically", "Update automatically", .general, ["auto update", "automatic updates", "install updates", "upgrade"])
     public static let updates = entry("general.updates", "Updates", .general, ["version", "release", "download", "new version", "github"])
     public static let skills = entry("skills.useSkills", "Use skills", .skills, ["saved skills", "teach", "routine", "steps", "macros", "repeat a task", "automation", "new skill", "edit", "rename", "delete", "automatic", "turn off"])
-    public static let callMe = entry("general.callMe", "What Benson calls you", .general, ["name", "sir", "ma'am", "boss", "nickname", "call me"])
+    public static let callMe = entry("general.callMe", "What Cue calls you", .general, ["name", "sir", "ma'am", "boss", "nickname", "call me"])
     public static let persona = entry("general.persona", "Personality", .general, ["persona.md", "butler", "cheerful", "blunt", "character", "tone", "style", "jarvis"])
     public static let personalMemory = entry("general.personalMemory", "Personal memory", .general, ["memory.md", "remember", "instructions", "preferences", "clear", "turn off"])
     public static let voiceShortcuts = entry("general.voiceShortcuts", "Voice shortcuts", .general, ["shortcuts.md", "when i say", "macros", "clear"])
@@ -112,7 +112,7 @@ public enum SettingsIndex {
     public static let mcpServer = entry("general.mcpServer", "MCP server", .general, ["claude code", "cursor", "codex", "config", "integration", "--mcp"], advanced: true)
 
     // MARK: Voice
-    public static let wakePhrase = entry("voice.wakePhrase", "Wake phrase", .voice, ["wake word", "hey benson", "name", "trigger", "custom"])
+    public static let wakePhrase = entry("voice.wakePhrase", "Wake phrase", .voice, ["wake word", "hey cue", "name", "trigger", "custom"])
     public static let keepListening = entry("voice.keepListening", "Keep listening for", .voice, ["open mic", "follow-up", "how long", "minutes", "timeout", "standby", "sleep", "always listening", "wake word"])
     public static let voiceID = entry("voice.voiceID", "Voice ID", .voice, ["speaker verification", "speaker recognition", "my voice", "enroll", "record", "fingerprint"])
     public static let voicePack = entry("voice.voicePack", "Voice pack", .voice, ["speech recognition", "speech engine", "parakeet", "earlybird", "apple speech", "language", "languages", "download", "accuracy", "transcription", "speech detection", "silero"])
@@ -147,7 +147,7 @@ public enum SettingsIndex {
 
     // MARK: Privacy & Safety
     public static let hiddenApps = entry("privacy.hiddenApps", "Hidden apps and sites", .privacy, ["privacy shield", "blocked apps", "exclude", "1password", "bank", "banking", "password manager", "websites", "domains", "redact", "mask", "privacy"])
-    public static let stealthOnScreenShare = entry("privacy.stealth", "Hide Benson when sharing your screen", .privacy, ["stealth", "zoom", "meet", "discord", "screen share"])
+    public static let stealthOnScreenShare = entry("privacy.stealth", "Hide Cue when sharing your screen", .privacy, ["stealth", "zoom", "meet", "discord", "screen share"])
     public static let remembersConversation = entry("privacy.conversation", "Remember conversations after a restart", .privacy, ["memory", "history", "forget", "remember", "restart", "session", "chat"])
     public static let confirmRiskyActions = entry("privacy.confirmRisky", "Confirm before risky actions", .privacy, ["confirmation", "delete", "send", "safety", "message", "always allow", "deny"])
     public static let terminalCommands = entry("privacy.terminal", "Terminal and AppleScript commands", .privacy, ["shell", "scripts", "applescript", "terminal"], advanced: true)

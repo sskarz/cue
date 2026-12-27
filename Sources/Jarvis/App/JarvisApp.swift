@@ -762,15 +762,15 @@ public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopover
         case .confirming: symbolName = "exclamationmark.triangle.fill"
         case .error: symbolName = "xmark.circle.fill"
         }
-        // At rest it is Benson's own mark; every other state has its symbol.
-        let image = symbolName.map { NSImage(systemSymbolName: $0, accessibilityDescription: "Benson") } ?? BensonMark.menuBarImage
+        // At rest it is Cue's own mark; every other state has its symbol.
+        let image = symbolName.map { NSImage(systemSymbolName: $0, accessibilityDescription: "Cue") } ?? BensonMark.menuBarImage
         if let image {
             image.isTemplate = true
             button.image = image
             button.imagePosition = .imageLeading
         }
         // A small arrow marks an available update without the user having to open Settings.
-        button.title = state.availableUpdateTag == nil ? " Benson" : " Benson ↑"
+        button.title = state.availableUpdateTag == nil ? " Cue" : " Cue ↑"
         button.toolTip = Self.menuBarTooltip(
             watcher: state.activeWatcherSummary,
             micFailure: state.micFailureNote,
@@ -827,12 +827,12 @@ public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopover
 
     public nonisolated static func menuBarAccessibilityLabel(phase: JarvisPhase, listening: Bool) -> String {
         switch phase {
-        case .sleeping: return listening ? "Benson, ready" : "Benson, listening off"
-        case .listening: return "Benson, listening"
-        case .thinking: return "Benson, thinking"
-        case .acting: return "Benson, working"
-        case .confirming: return "Benson, waiting for confirmation"
-        case .error: return "Benson, problem"
+        case .sleeping: return listening ? "Cue, ready" : "Cue, listening off"
+        case .listening: return "Cue, listening"
+        case .thinking: return "Cue, thinking"
+        case .acting: return "Cue, working"
+        case .confirming: return "Cue, waiting for confirmation"
+        case .error: return "Cue, problem"
         }
     }
 
@@ -1157,7 +1157,7 @@ public final class JarvisAppDelegate: NSObject, NSApplicationDelegate, NSPopover
         settingsItem.target = self
         menu.addItem(settingsItem)
 
-        let quitItem = NSMenuItem(title: "Quit Benson", action: #selector(menuQuit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: "Quit Cue", action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 

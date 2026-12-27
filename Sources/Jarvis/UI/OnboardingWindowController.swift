@@ -5,7 +5,8 @@ import ServiceManagement
 import Speech
 import SwiftUI
 
-/// Neutral first-run & voice-pack setup window matching macOS Light/Dark appearance automatically.
+/// First-run & voice-pack setup window styled in Aere Browser's Scribble UI/UX
+/// (Warm Paper / Chalk on Slate dot-grid canvas, wobbly ink outlines, hard checker shadows).
 @MainActor
 public final class OnboardingWindowController: NSObject, NSWindowDelegate {
     public static let shared = OnboardingWindowController()
@@ -80,7 +81,7 @@ public final class OnboardingWindowController: NSObject, NSWindowDelegate {
     private nonisolated static let pendingVoicePackKey = "jarvis.onboarding.voicePackPending"
 
     /// Whether setup shows "Launch at login" switched on. A first setup does, in plain view, and nothing is
-    /// registered until Finish Setup. Later, and for anyone who turned Benson off in System Settings > Login Items,
+    /// registered until Finish Setup. Later, and for anyone who turned Cue off in System Settings > Login Items,
     /// it shows what is really set.
     nonisolated static func launchAtLoginStartsOn(status: SMAppService.Status, setupDone: Bool) -> Bool {
         if status == .enabled { return true }
@@ -143,7 +144,7 @@ public final class OnboardingWindowController: NSObject, NSWindowDelegate {
         }
         guard wasVoicePackDownloading, !downloading, window == nil else { return }
         state.showReply(
-            "The voice pack download stopped. Voice still works with the built-in engine, and Benson tries again next time it starts.",
+            "The voice pack download stopped. Voice still works with the built-in engine, and Cue tries again next time it starts.",
             autoHideAfter: 12,
             speak: false,
             actionLabel: "Retry"
@@ -173,20 +174,22 @@ public final class OnboardingWindowController: NSObject, NSWindowDelegate {
             window = nil
         }
 
+        let windowSize = NSSize(width: 492, height: 560)
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 536),
-            styleMask: [.titled, .closable, .fullSizeContentView],
+            contentRect: NSRect(origin: .zero, size: windowSize),
+            styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
-        win.titlebarAppearsTransparent = true
-        win.titleVisibility = .hidden
+        win.title = "Welcome to Cue"
+        win.titleVisibility = .visible
+        win.titlebarAppearsTransparent = false
+        win.backgroundColor = CueTheme.Swatches.paper.nsColor
         win.isMovableByWindowBackground = true
-        win.isOpaque = false
-        win.backgroundColor = .clear
+        win.isMovable = true
         win.isReleasedWhenClosed = false
-        win.standardWindowButton(.miniaturizeButton)?.isHidden = true
-        win.standardWindowButton(.zoomButton)?.isHidden = true
+        win.contentMinSize = windowSize
+        win.contentMaxSize = windowSize
         win.delegate = self
 
         let rootView = OnboardingRootView(
@@ -196,9 +199,11 @@ public final class OnboardingWindowController: NSObject, NSWindowDelegate {
                 self?.close()
             }
         )
-        let hosting = NSHostingView(rootView: rootView)
-        hosting.frame = NSRect(x: 0, y: 0, width: 460, height: 536)
+        let hosting = MovableOnboardingHostingView(rootView: rootView)
+        hosting.sizingOptions = []
+        hosting.frame = NSRect(origin: .zero, size: windowSize)
         win.contentView = hosting
+        win.setContentSize(windowSize)
         win.center()
         win.makeKeyAndOrderFront(nil)
         NSApp.activate()
@@ -215,6 +220,10 @@ public final class OnboardingWindowController: NSObject, NSWindowDelegate {
     }
 }
 
+private final class MovableOnboardingHostingView<Content: View>: NSHostingView<Content> {
+    override var mouseDownCanMoveWindow: Bool { true }
+}
+
 /// The steps after Welcome (0), the model (1) and permissions (2).
 enum OnboardingStep {
     static let updates = 3
@@ -222,48 +231,50 @@ enum OnboardingStep {
     static let done = 5
 }
 
-// MARK: - Neutral Apple/OpenAI Palette
+// MARK: - Aere Scribble Palette (Warm Paper / Chalk on Slate)
 
 struct OnboardingPalette {
     let isDark: Bool
 
-    var bg: Color { isDark ? Color(white: 0.055) : Color(white: 0.985) }
-    var surface: Color { isDark ? Color(white: 0.095) : Color.white }
-    var surfaceSelected: Color { isDark ? Color(white: 0.125) : Color.white }
-    var fieldBg: Color { isDark ? Color(white: 0.09) : Color.white }
+    var bg: Color { CueTheme.Swatches.paper.color(dark: isDark) }
+    var surface: Color { CueTheme.Swatches.card.color(dark: isDark) }
+    var surfaceSelected: Color { CueTheme.Swatches.card.color(dark: isDark) }
+    var fieldBg: Color { CueTheme.Swatches.paper.color(dark: isDark) }
 
-    var border: Color { isDark ? Color.white.opacity(0.085) : Color.black.opacity(0.085) }
-    var borderStrong: Color { isDark ? Color.white.opacity(0.26) : Color.black.opacity(0.32) }
+    var border: Color { CueTheme.Swatches.ink.color(dark: isDark) }
+    var borderStrong: Color { CueTheme.Swatches.ink.color(dark: isDark) }
 
-    var textPrimary: Color { isDark ? Color.white.opacity(0.95) : Color.black.opacity(0.90) }
-    var textSecondary: Color { isDark ? Color.white.opacity(0.55) : Color.black.opacity(0.54) }
-    var textTertiary: Color { isDark ? Color.white.opacity(0.36) : Color.black.opacity(0.38) }
+    var textPrimary: Color { CueTheme.Swatches.ink.color(dark: isDark) }
+    var textSecondary: Color { CueTheme.Swatches.inkSecondary.color(dark: isDark) }
+    var textTertiary: Color { CueTheme.Swatches.inkSecondary.color(dark: isDark) }
 
-    var primaryBg: Color { isDark ? Color.white : Color(white: 0.08) }
-    var primaryFg: Color { isDark ? Color.black : Color.white }
-    var primaryMutedBg: Color { isDark ? Color.white.opacity(0.13) : Color.black.opacity(0.075) }
-    var primaryMutedFg: Color { isDark ? Color.white.opacity(0.84) : Color.black.opacity(0.80) }
+    var primaryBg: Color { CueTheme.Swatches.ink.color(dark: isDark) }
+    var primaryFg: Color { CueTheme.Swatches.onInk.color(dark: isDark) }
+    var primaryMutedBg: Color { CueTheme.Swatches.inkFaint.color(dark: isDark) }
+    var primaryMutedFg: Color { CueTheme.Swatches.ink.color(dark: isDark) }
 
-    var secondaryBg: Color { isDark ? Color.white.opacity(0.075) : Color.black.opacity(0.05) }
-    var secondaryFg: Color { isDark ? Color.white.opacity(0.78) : Color.black.opacity(0.74) }
+    var secondaryBg: Color { CueTheme.Swatches.card.color(dark: isDark) }
+    var secondaryFg: Color { CueTheme.Swatches.ink.color(dark: isDark) }
 
-    var segmentTrack: Color { isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.055) }
-    var segmentSelectedBg: Color { isDark ? Color(white: 0.19) : Color.white }
-    var segmentSelectedBorder: Color { isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.06) }
-    var segmentSelectedFg: Color { isDark ? Color.white : Color.black.opacity(0.90) }
+    var segmentTrack: Color { CueTheme.Swatches.paper.color(dark: isDark) }
+    var segmentSelectedBg: Color { CueTheme.Swatches.ink.color(dark: isDark) }
+    var segmentSelectedBorder: Color { CueTheme.Swatches.ink.color(dark: isDark) }
+    var segmentSelectedFg: Color { CueTheme.Swatches.onInk.color(dark: isDark) }
 
-    var dotActive: Color { isDark ? Color.white.opacity(0.90) : Color.black.opacity(0.84) }
-    var dotInactive: Color { isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.15) }
+    var dotActive: Color { CueTheme.Swatches.accent.color(dark: isDark) }
+    var dotInactive: Color { CueTheme.Swatches.inkFaint.color(dark: isDark) }
 
-    var badgeBg: Color { isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.055) }
-    var badgeFg: Color { isDark ? Color.white.opacity(0.56) : Color.black.opacity(0.52) }
+    var badgeBg: Color { CueTheme.Swatches.paper.color(dark: isDark) }
+    var badgeFg: Color { CueTheme.Swatches.inkSecondary.color(dark: isDark) }
 
-    var iconTileBg: Color { isDark ? Color.white.opacity(0.065) : Color.black.opacity(0.045) }
-    var iconTileFg: Color { isDark ? Color.white.opacity(0.82) : Color.black.opacity(0.76) }
+    var iconTileBg: Color { CueTheme.Swatches.paper.color(dark: isDark) }
+    var iconTileFg: Color { CueTheme.Swatches.ink.color(dark: isDark) }
 
-    var cardShadow: Color { isDark ? Color.clear : Color.black.opacity(0.035) }
-    var replyCardBg: Color { isDark ? Color(white: 0.105) : Color.white }
-    var replyCardShadow: Color { isDark ? Color.black.opacity(0.45) : Color.black.opacity(0.09) }
+    var accent: Color { CueTheme.Swatches.accent.color(dark: isDark) }
+    var warning: Color { CueTheme.Swatches.warningText.color(dark: isDark) }
+    var cardShadow: Color { Color.clear }
+    var replyCardBg: Color { CueTheme.Swatches.card.color(dark: isDark) }
+    var replyCardShadow: Color { Color.clear }
 }
 
 private enum OnboardingProvider: String, CaseIterable, Identifiable {
@@ -286,6 +297,7 @@ struct OnboardingRootView: View {
     let onClose: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var step: Int
     @State private var goingForward: Bool = true
@@ -390,54 +402,57 @@ struct OnboardingRootView: View {
         previewTask = nil
         previewStage = .idle
         goingForward = next >= step
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            // Reduce Motion: swap steps without the sliding spring (HIG "Motion").
-            step = next
+        if reduceMotion || CueMotion.prefersReduceMotion {
+            withAnimation(CueMotion.reduceMotionFade) {
+                step = next
+            }
         } else {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.90)) {
+            withAnimation(CueMotion.fastStart(duration: CueMotion.Timing.panel)) {
                 step = next
             }
         }
     }
 
     private func stepTransition() -> AnyTransition {
+        if reduceMotion || CueMotion.prefersReduceMotion {
+            return .opacity
+        }
         let insertion = AnyTransition.move(edge: goingForward ? .trailing : .leading).combined(with: .opacity)
         let removal = AnyTransition.move(edge: goingForward ? .leading : .trailing).combined(with: .opacity)
         return .asymmetric(insertion: insertion, removal: removal)
     }
 
     var body: some View {
-        ZStack {
-            p.bg.ignoresSafeArea()
+        VStack(spacing: 0) {
+            topBar
 
-            VStack(spacing: 0) {
-                topBar
-
-                ZStack {
-                    switch step {
-                    case 0:
-                        welcomeStep.transition(stepTransition())
-                    case 1:
-                        apiKeyStep.transition(stepTransition())
-                    case 2:
-                        permissionsStep.transition(stepTransition())
-                    case OnboardingStep.updates:
-                        updatesStep.transition(stepTransition())
-                    case OnboardingStep.voicePack:
-                        voicePackStep.transition(stepTransition())
-                    default:
-                        doneStep.transition(stepTransition())
-                    }
+            ZStack {
+                switch step {
+                case 0:
+                    welcomeStep.transition(stepTransition())
+                case 1:
+                    apiKeyStep.transition(stepTransition())
+                case 2:
+                    permissionsStep.transition(stepTransition())
+                case OnboardingStep.updates:
+                    updatesStep.transition(stepTransition())
+                case OnboardingStep.voicePack:
+                    voicePackStep.transition(stepTransition())
+                default:
+                    doneStep.transition(stepTransition())
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 10)
-            .padding(.bottom, 26)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
         }
+        .padding(.horizontal, 26)
+        .padding(.top, 12)
+        .padding(.bottom, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
+        .background(
+            CueDotGridBackground()
+                .allowsHitTesting(false)
+        )
         .onAppear {
             appState.refreshKeychainStatus()
             appState.isSileroVADInstalled = SileroVADController.isModelCachedOnDisk()
@@ -467,14 +482,23 @@ struct OnboardingRootView: View {
             Spacer().frame(width: 44)
             Spacer()
             if dottedSteps.contains(step) && initialStep == 0 {
-                HStack(spacing: 7) {
+                HStack(spacing: 8) {
                     ForEach(dottedSteps, id: \.self) { idx in
-                        Circle()
-                            .fill(idx <= step ? p.dotActive : p.dotInactive)
-                            .frame(width: 5.5, height: 5.5)
+                        let isActive = idx == step
+                        let isDone = idx < step
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(isActive ? p.accent : (isDone ? p.textPrimary : p.dotInactive))
+                            .frame(width: isActive ? 18 : 7, height: 6)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 3)
+                                    .stroke(p.border, lineWidth: isActive || isDone ? 1.1 : 0.7)
+                            )
                     }
                 }
-                .animation(.easeInOut(duration: 0.22), value: step)
+                .animation(
+                    reduceMotion ? CueMotion.reduceMotionFade : CueMotion.fastStart(duration: CueMotion.Timing.morph),
+                    value: step
+                )
                 .transition(.opacity)
             }
             Spacer()
@@ -485,25 +509,39 @@ struct OnboardingRootView: View {
 
     // MARK: - Step 0: Welcome
 
+    private var welcomePose: CueMascotPose {
+        switch previewStage {
+        case .idle: return .resting
+        case .listening: return .listening
+        case .thinking: return .thinking
+        case .opening: return .acting
+        case .replied: return .happy
+        }
+    }
+
     private var welcomeStep: some View {
         VStack(spacing: 0) {
             Spacer()
 
-            BensonMark(size: 86, motion: .breathing)
+            CueMark(size: 98, pose: welcomePose)
                 .accessibilityHidden(true)
-                .padding(.bottom, 24)
+                .padding(.bottom, 18)
 
-            Text("Meet Benson")
-                .font(.system(size: 27, weight: .semibold))
-                .tracking(-0.5)
-                .foregroundStyle(p.textPrimary)
+            VStack(spacing: 4) {
+                Text("Meet Cue")
+                    .font(CueTheme.titleFont(size: 30))
+                    .foregroundStyle(p.textPrimary)
+
+                CueTitleUnderline(height: 7, seed: CueTheme.seed(for: "onboarding.welcome.underline"))
+                    .frame(width: 140)
+            }
 
             Text("Hands-free voice control for your Mac.\nLocal speech, your own API key.")
-                .font(.system(size: 14))
+                .font(CueTheme.bodyFont(size: 14))
                 .foregroundStyle(p.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineSpacing(3)
-                .padding(.top, 9)
+                .padding(.top, 10)
                 .padding(.horizontal, 12)
 
             ZStack {
@@ -512,32 +550,35 @@ struct OnboardingRootView: View {
                         .transition(.scale(scale: 0.96).combined(with: .opacity))
                 }
             }
-            .frame(height: previewStage == .idle ? 20 : 88)
+            .frame(height: previewStage == .idle ? 20 : 96)
             .padding(.top, 18)
-            .animation(.spring(response: 0.30, dampingFraction: 0.86), value: previewStage)
+            .animation(
+                reduceMotion ? CueMotion.reduceMotionFade : CueMotion.fastStart(duration: CueMotion.Timing.overlayIn),
+                value: previewStage
+            )
 
             Spacer()
 
             VStack(spacing: 10) {
                 Button { go(to: 1) } label: {
                     Text("Get Started")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(p.primaryFg)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 41)
-                        .background(Capsule().fill(p.primaryBg))
+                        .frame(height: 24)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CueScribbleButtonStyle(
+                    variant: .primary,
+                    seed: CueTheme.seed(for: "onboarding.getStarted")
+                ))
 
                 Button { runMiniPreview() } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         Image(systemName: previewStage == .idle ? "play.fill" : "arrow.clockwise")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 10.5, weight: .semibold))
                         Text(previewStage == .idle ? "Play preview" : "Replay preview")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(CueTheme.bodyFont(size: 12.5, weight: .semibold))
                     }
                     .foregroundStyle(p.textSecondary)
-                    .frame(height: 30)
+                    .frame(height: 28)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -553,48 +594,50 @@ struct OnboardingRootView: View {
         case .listening, .thinking, .opening:
             let label = previewStage == .listening ? "Listening" : (previewStage == .thinking ? "Thinking" : "Opening")
             VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    Text(label)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                    ZStack {
-                        Circle().fill(Color.white).frame(width: 17, height: 17)
-                        RoundedRectangle(cornerRadius: 2).fill(Color.black).frame(width: 6, height: 6)
+                CueScribbleCard(
+                    cornerRadius: CueTheme.Metrics.compactCornerRadius,
+                    shadowOffset: CueTheme.Metrics.compactShadowOffset,
+                    lineWidth: CueTheme.Metrics.line,
+                    padding: 8,
+                    seed: CueTheme.seed(for: "onboarding.preview.pill")
+                ) {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(p.accent)
+                            .frame(width: 7, height: 7)
+                        Text(label)
+                            .font(CueTheme.bodyFont(size: 12.5, weight: .bold))
+                            .foregroundStyle(p.textPrimary)
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(p.textPrimary)
+                            .frame(width: 8, height: 8)
                     }
+                    .padding(.horizontal, 6)
                 }
-                .padding(.leading, 12)
-                .padding(.trailing, 5)
-                .padding(.vertical, 4.5)
-                .background(
-                    Capsule()
-                        .fill(Color.black.opacity(0.90))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
-                )
-                .shadow(color: Color.black.opacity(isDark ? 0.45 : 0.16), radius: 10, y: 4)
 
-                Text(previewStage == .listening ? "\"Benson, open YouTube\"" : "Handled locally")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(p.textTertiary)
+                Text(previewStage == .listening ? "\"Hey Cue, open YouTube\"" : "Handled locally")
+                    .font(CueTheme.monoFont(size: 11))
+                    .foregroundStyle(p.textSecondary)
             }
         case .replied:
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Benson")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(p.textSecondary)
-                Text("Opened YouTube. Replies stream into a small card like this.")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(p.textPrimary)
-                    .lineSpacing(2)
+            CueScribbleCard(
+                cornerRadius: CueTheme.Metrics.cornerRadius,
+                shadowOffset: CueTheme.Metrics.compactShadowOffset,
+                lineWidth: CueTheme.Metrics.line,
+                padding: 12,
+                seed: CueTheme.seed(for: "onboarding.preview.reply")
+            ) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Cue")
+                        .font(CueTheme.titleFont(size: 13))
+                        .foregroundStyle(p.accent)
+                    Text("Opened YouTube. Replies stream into a small index card like this.")
+                        .font(CueTheme.bodyFont(size: 12.5))
+                        .foregroundStyle(p.textPrimary)
+                        .lineSpacing(2)
+                }
+                .frame(maxWidth: 320, alignment: .leading)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: 310, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(p.replyCardBg)
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-            )
-            .shadow(color: p.replyCardShadow, radius: 12, y: 5)
         }
     }
 
@@ -620,15 +663,17 @@ struct OnboardingRootView: View {
         VStack(alignment: .leading, spacing: 0) {
             stepHeader(
                 title: "Connect a model",
-                subtitle: "Tuned best for Claude Haiku 5.5. Local models are experimental."
+                subtitle: "Tuned best for Claude Haiku 5.5. Local models are experimental.",
+                pose: .listening,
+                seedKey: "onboarding.model"
             )
-            .padding(.top, 22)
+            .padding(.top, 14)
 
-            HStack(spacing: 3) {
+            HStack(spacing: 6) {
                 ForEach(OnboardingProvider.allCases) { item in
                     let selected = provider == item
                     Button {
-                        withAnimation(.snappy(duration: 0.20)) {
+                        withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion)) {
                             keyValidationGeneration &+= 1
                             isCheckingKey = false
                             openRouterSignIn.cancel()
@@ -640,115 +685,150 @@ struct OnboardingRootView: View {
                         }
                     } label: {
                         Text(item.rawValue)
-                            .font(.system(size: 12.5, weight: selected ? .semibold : .medium))
-                            .foregroundStyle(selected ? p.segmentSelectedFg : p.textSecondary)
+                            .font(CueTheme.bodyFont(size: 12, weight: selected ? .bold : .medium))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 30)
-                            .background(
-                                Capsule()
-                                    .fill(selected ? p.segmentSelectedBg : Color.clear)
-                                    .overlay(Capsule().strokeBorder(selected ? p.segmentSelectedBorder : Color.clear, lineWidth: 0.6))
-                                    .shadow(color: selected && !isDark ? Color.black.opacity(0.07) : Color.clear, radius: 2, y: 1)
-                            )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CueScribbleButtonStyle(
+                        variant: selected ? .primary : .secondary,
+                        isCircled: selected,
+                        isCompact: true,
+                        seed: CueTheme.seed(for: "onboarding.provider.\(item.rawValue)")
+                    ))
                     .disabled(isCheckingKey)
                 }
             }
-            .padding(3)
-            .background(Capsule().fill(p.segmentTrack))
             .opacity(isCheckingKey ? 0.65 : 1.0)
-            .padding(.top, 24)
+            .padding(.top, 18)
 
             if provider == .local {
                 let isGemini = localHostInput.lowercased().contains("googleapis.com")
                     || localHostInput.lowercased().contains("gemini")
                     || localModelInput.lowercased().contains("gemini")
-                VStack(alignment: .leading, spacing: 12) {
-                    inputField(label: "Endpoint URL", placeholder: "http://localhost:11434/v1", text: $localHostInput, isSecure: false)
-                    inputField(label: "Model ID", placeholder: "qwen3.5:9b", text: $localModelInput, isSecure: false)
-                    inputField(label: "API Key (optional)", placeholder: "Only if your server requires one", text: $localKeyInput, isSecure: true)
-                    // With three fields the page is full, so an error takes the hint's place.
-                    if keyError == nil {
-                        Text(isGemini
-                             ? "Experimental. Gemini uses 0-1000 click coordinates automatically. Benson is tuned best for Claude Haiku 5.5."
-                             : "Experimental. Ollama, LM Studio and MLX need no key. Smaller local models miss clicks more often than Haiku 5.5.")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(p.textTertiary)
+                CueScribbleCard(
+                    cornerRadius: CueTheme.Metrics.cornerRadius,
+                    shadowOffset: CueTheme.Metrics.compactShadowOffset,
+                    lineWidth: CueTheme.Metrics.line,
+                    padding: 14,
+                    seed: CueTheme.seed(for: "onboarding.local.card")
+                ) {
+                    VStack(alignment: .leading, spacing: 11) {
+                        inputField(label: "Endpoint URL", placeholder: "http://localhost:11434/v1", text: $localHostInput, isSecure: false)
+                        inputField(label: "Model ID", placeholder: "qwen3.5:9b", text: $localModelInput, isSecure: false)
+                        inputField(label: "API Key (optional)", placeholder: "Only if your server requires one", text: $localKeyInput, isSecure: true)
+                        if keyError == nil {
+                            Text(isGemini
+                                 ? "Experimental. Gemini uses 0-1000 click coordinates automatically. Cue is tuned best for Claude Haiku 5.5."
+                                 : "Experimental. Ollama, LM Studio and MLX need no key. Smaller local models miss clicks more often than Haiku 5.5.")
+                                .font(CueTheme.bodyFont(size: 11.5))
+                                .foregroundStyle(p.textSecondary)
+                        }
                     }
                 }
-                .padding(.top, 20)
+                .padding(.top, 14)
             } else {
                 let (placeholder, modelHint) = cloudKeyDetails
                 let offersSignIn = provider == .openRouter && !selectedKeySaved
-                VStack(alignment: .leading, spacing: 8) {
-                    if offersSignIn {
-                        openRouterSignInBlock
-                            .padding(.bottom, 12)
-                    }
-                    Text(offersSignIn ? "Or paste a key" : "\(provider.rawValue) API key")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(p.textSecondary)
-
-                    if selectedKeySaved && apiKeyInput.isEmpty {
-                        HStack(spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 15))
-                                .foregroundStyle(Color.green)
-                            Text("Saved in macOS Keychain")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(p.textPrimary)
-                            Spacer()
+                CueScribbleCard(
+                    cornerRadius: CueTheme.Metrics.cornerRadius,
+                    shadowOffset: CueTheme.Metrics.compactShadowOffset,
+                    lineWidth: CueTheme.Metrics.line,
+                    padding: 14,
+                    seed: CueTheme.seed(for: "onboarding.cloud.card")
+                ) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if offersSignIn {
+                            openRouterSignInBlock
+                                .padding(.bottom, 8)
                         }
-                        .padding(.horizontal, 12)
-                        .frame(height: 40)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(p.fieldBg)
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(p.border, lineWidth: 0.85))
-                        )
-                    } else {
-                        HStack(spacing: 8) {
-                            SecureField(placeholder, text: $apiKeyInput)
-                                .textFieldStyle(.plain)
-                                .font(.system(size: 13, design: .monospaced))
-                                .foregroundStyle(p.textPrimary)
-                                .disabled(isCheckingKey)
-                                .onChange(of: apiKeyInput) { _, _ in
-                                    keyValidationGeneration &+= 1
-                                    allowContinueDespiteKeyProblem = false
-                                    lastRejectedKey = nil
-                                    keyError = nil
-                                }
-                            if isCheckingKey {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .accessibilityLabel("Checking key")
+                        Text(offersSignIn ? "Or paste a key" : "\(provider.rawValue) API key")
+                            .font(CueTheme.bodyFont(size: 12, weight: .semibold))
+                            .foregroundStyle(p.textSecondary)
+
+                        if selectedKeySaved && apiKeyInput.isEmpty {
+                            HStack(spacing: 8) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(p.accent)
+                                Text("Saved in macOS Keychain")
+                                    .font(CueTheme.bodyFont(size: 13, weight: .semibold))
+                                    .foregroundStyle(p.textPrimary)
+                                Spacer()
                             }
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(height: 40)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .padding(.horizontal, 12)
+                            .frame(height: 38)
+                            .background(
+                                CueWobblyRect(
+                                    cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                                    wobble: CueTheme.Metrics.inputWobble,
+                                    seed: CueTheme.seed(for: "onboarding.key.saved"),
+                                    anchored: true
+                                )
                                 .fill(p.fieldBg)
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(p.border, lineWidth: 0.85))
-                        )
-                        .shadow(color: p.cardShadow, radius: 1.5, y: 1)
-                    }
+                                .overlay(
+                                    CueWobblyRect(
+                                        cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                                        wobble: CueTheme.Metrics.inputWobble,
+                                        seed: CueTheme.seed(for: "onboarding.key.saved"),
+                                        anchored: true
+                                    )
+                                    .stroke(p.border, lineWidth: CueTheme.Metrics.hairline)
+                                )
+                            )
+                        } else {
+                            HStack(spacing: 8) {
+                                SecureField(placeholder, text: $apiKeyInput)
+                                    .textFieldStyle(.plain)
+                                    .font(CueTheme.monoFont(size: 12.5))
+                                    .foregroundStyle(p.textPrimary)
+                                    .disabled(isCheckingKey)
+                                    .onChange(of: apiKeyInput) { _, _ in
+                                        keyValidationGeneration &+= 1
+                                        allowContinueDespiteKeyProblem = false
+                                        lastRejectedKey = nil
+                                        keyError = nil
+                                    }
+                                if isCheckingKey {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .accessibilityLabel("Checking key")
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(height: 38)
+                            .background(
+                                CueWobblyRect(
+                                    cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                                    wobble: CueTheme.Metrics.inputWobble,
+                                    seed: CueTheme.seed(for: "onboarding.key.field"),
+                                    anchored: true
+                                )
+                                .fill(p.fieldBg)
+                                .overlay(
+                                    CueWobblyRect(
+                                        cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                                        wobble: CueTheme.Metrics.inputWobble,
+                                        seed: CueTheme.seed(for: "onboarding.key.field"),
+                                        anchored: true
+                                    )
+                                    .stroke(p.border, lineWidth: CueTheme.Metrics.hairline)
+                                )
+                            )
+                        }
 
-                    Text(modelHint)
-                        .font(.system(size: 12))
-                        .foregroundStyle(p.textTertiary)
-                        .padding(.top, 2)
+                        Text(modelHint)
+                            .font(CueTheme.bodyFont(size: 11.5))
+                            .foregroundStyle(p.textSecondary)
+                            .padding(.top, 2)
+                    }
                 }
-                .padding(.top, 22)
+                .padding(.top, 16)
             }
 
             if let err = keyError {
                 Text(err)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color.orange)
-                    .padding(.top, 10)
+                    .font(CueTheme.bodyFont(size: 12, weight: .medium))
+                    .foregroundStyle(p.warning)
+                    .padding(.top, 8)
             }
 
             Spacer()
@@ -756,12 +836,12 @@ struct OnboardingRootView: View {
             HStack(spacing: 6) {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(p.textTertiary)
+                    .foregroundStyle(p.textSecondary)
                 Text("Stored in macOS Keychain. Sent only to your chosen provider.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(p.textTertiary)
+                    .font(CueTheme.bodyFont(size: 11))
+                    .foregroundStyle(p.textSecondary)
             }
-            .padding(.bottom, 16)
+            .padding(.bottom, 12)
 
             footerNav(
                 backStep: 0,
@@ -776,7 +856,7 @@ struct OnboardingRootView: View {
         }
     }
 
-    /// The main way to connect: approve Benson on openrouter.ai and the key arrives by itself.
+    /// The main way to connect: approve Cue on openrouter.ai and the key arrives by itself.
     private var openRouterSignInBlock: some View {
         VStack(alignment: .leading, spacing: 7) {
             Button {
@@ -788,35 +868,36 @@ struct OnboardingRootView: View {
                             .controlSize(.small)
                     }
                     Text(openRouterSignIn.isWaiting ? "Waiting for your browser…" : "Sign in with OpenRouter")
-                        .font(.system(size: 13.5, weight: .semibold))
                 }
-                .foregroundStyle(openRouterSignIn.isWaiting ? p.primaryMutedFg : p.primaryFg)
                 .frame(maxWidth: .infinity)
-                .frame(height: 40)
-                .background(Capsule().fill(openRouterSignIn.isWaiting ? p.primaryMutedBg : p.primaryBg))
+                .frame(height: 22)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CueScribbleButtonStyle(
+                variant: openRouterSignIn.isWaiting ? .secondary : .primary,
+                seed: CueTheme.seed(for: "onboarding.openrouter.signin")
+            ))
             .disabled(openRouterSignIn.isWaiting || isCheckingKey)
             .accessibilityHint("Opens OpenRouter in your browser")
 
             HStack(spacing: 6) {
                 if let failure = openRouterSignIn.failureMessage {
                     Text(failure)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(p.warning)
                 } else {
                     Text(openRouterSignIn.isWaiting
-                         ? "Approve Benson in your browser, then come back here."
-                         : "Opens your browser. Benson keeps the new key in your Keychain.")
-                        .foregroundStyle(p.textTertiary)
+                         ? "Approve Cue in your browser, then come back here."
+                         : "Opens your browser. Cue keeps the new key in your Keychain.")
+                        .foregroundStyle(p.textSecondary)
                 }
                 Spacer(minLength: 4)
                 if openRouterSignIn.isWaiting {
                     Button("Cancel") { openRouterSignIn.cancel() }
                         .buttonStyle(.plain)
-                        .foregroundStyle(p.textSecondary)
+                        .font(CueTheme.bodyFont(size: 11.5, weight: .semibold))
+                        .foregroundStyle(p.accent)
                 }
             }
-            .font(.system(size: 11.5))
+            .font(CueTheme.bodyFont(size: 11.5))
         }
     }
 
@@ -834,9 +915,9 @@ struct OnboardingRootView: View {
 
     private var cloudKeyDetails: (String, String) {
         switch provider {
-        case .anthropic: return ("sk-ant-api03-...", "Benson is tuned for Claude Haiku 5.5.")
-        case .openAI: return ("sk-proj-...", "Uses GPT-6 Luna. Benson is tuned best for Claude Haiku 5.5.")
-        case .openRouter: return ("sk-or-v1-...", "Uses \(appState.openRouterModelID). Change models from the Benson menu.")
+        case .anthropic: return ("sk-ant-api03-...", "Cue is tuned for Claude Haiku 5.5.")
+        case .openAI: return ("sk-proj-...", "Uses GPT-6 Luna. Cue is tuned best for Claude Haiku 5.5.")
+        case .openRouter: return ("sk-or-v1-...", "Uses \(appState.openRouterModelID). Change models from the Cue menu.")
         case .local: return ("", "")
         }
     }
@@ -872,7 +953,6 @@ struct OnboardingRootView: View {
                 return
             }
             if allowContinueDespiteKeyProblem && lastRejectedKey == trimmed {
-                // The user saw the warning for this exact key and chose to continue anyway.
                 allowContinueDespiteKeyProblem = false
                 lastRejectedKey = nil
                 apiKeyInput = ""
@@ -885,7 +965,6 @@ struct OnboardingRootView: View {
                 return
             }
             appState.refreshKeychainStatus()
-            // Check the key now, so a typo shows up here instead of on the first real command.
             allowContinueDespiteKeyProblem = false
             lastRejectedKey = nil
             isCheckingKey = true
@@ -936,9 +1015,11 @@ struct OnboardingRootView: View {
         VStack(alignment: .leading, spacing: 0) {
             stepHeader(
                 title: "Allow permissions",
-                subtitle: "Benson runs locally and uses three macOS permissions."
+                subtitle: "Cue runs locally and uses three macOS permissions.",
+                pose: .confirming,
+                seedKey: "onboarding.permissions"
             )
-            .padding(.top, 22)
+            .padding(.top, 14)
 
             VStack(spacing: 10) {
                 permissionRow(
@@ -964,19 +1045,19 @@ struct OnboardingRootView: View {
                     onAllow: { requestScreenPermission() }
                 )
             }
-            .padding(.top, 24)
+            .padding(.top, 18)
 
             Spacer()
 
             HStack(spacing: 6) {
                 Image(systemName: "shield.lefthalf.filled")
                     .font(.system(size: 11))
-                    .foregroundStyle(p.textTertiary)
+                    .foregroundStyle(p.textSecondary)
                 Text("Privacy Shield masks password managers, keys, and cards before upload.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(p.textTertiary)
+                    .font(CueTheme.bodyFont(size: 11))
+                    .foregroundStyle(p.textSecondary)
             }
-            .padding(.bottom, 16)
+            .padding(.bottom, 12)
 
             footerNav(
                 backStep: 1,
@@ -1032,7 +1113,7 @@ struct OnboardingRootView: View {
         }
     }
 
-    // MARK: - Step 3: Voice (the offline voice pack downloads in the background; setup never waits for it)
+    // MARK: - Step 3: Auto-Updates & Step 4: Voice Pack
 
     private var areRequiredVoiceModelsReady: Bool {
         !OnboardingWindowController.needsVoicePack(
@@ -1047,7 +1128,7 @@ struct OnboardingRootView: View {
     }
 
     private var updatesStep: some View {
-        UpdateQuestionView(markSize: 86) { yes in
+        UpdateQuestionView(markSize: 88) { yes in
             appState.updatesAutomatically = yes
             go(to: OnboardingStep.voicePack)
         }
@@ -1059,9 +1140,11 @@ struct OnboardingRootView: View {
         VStack(alignment: .leading, spacing: 0) {
             stepHeader(
                 title: "Set up your voice",
-                subtitle: "Benson uses a one-time offline voice pack (Silero VAD + Parakeet, $0) for fast, accurate speech recognition."
+                subtitle: "Cue uses a one-time offline voice pack (Silero VAD + Parakeet, $0) for fast, accurate speech.",
+                pose: .thinking,
+                seedKey: "onboarding.voice"
             )
-            .padding(.top, 16)
+            .padding(.top, 12)
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -1083,12 +1166,12 @@ struct OnboardingRootView: View {
 
                     if let err = downloadError {
                         Text(err)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color.orange)
+                            .font(CueTheme.bodyFont(size: 11.5, weight: .medium))
+                            .foregroundStyle(p.warning)
                             .lineLimit(3)
                     }
                 }
-                .padding(.top, 14)
+                .padding(.top, 12)
                 .padding(.bottom, 8)
             }
 
@@ -1109,255 +1192,272 @@ struct OnboardingRootView: View {
         }
     }
 
-    /// The on-device voice pack, with real download progress. It keeps downloading after setup closes.
     private var voicePackRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.compactShadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: 12,
+            seed: CueTheme.seed(for: "onboarding.voice.pack")
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Voice pack (\(appState.parakeetModelChoice.shortName))")
+                            .font(CueTheme.bodyFont(size: 13.5, weight: .bold))
+                            .foregroundStyle(p.textPrimary)
+                        Text(parakeetDetailLine)
+                            .font(CueTheme.bodyFont(size: 11.5))
+                            .foregroundStyle(p.textSecondary)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    if areRequiredVoiceModelsReady {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(p.accent)
+                            .accessibilityLabel("Installed")
+                    } else {
+                        Text(isVoicePackBusy ? "Downloading…" : "~630 MB")
+                            .font(CueTheme.monoFont(size: 10.5, weight: .semibold))
+                            .foregroundStyle(p.badgeFg)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(p.badgeBg)
+                                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(p.border, lineWidth: CueTheme.Metrics.hairline))
+                            )
+                    }
+                }
+                if isVoicePackBusy {
+                    if let fraction = appState.parakeetDownloadFraction {
+                        ProgressView(value: fraction)
+                            .tint(p.accent)
+                            .controlSize(.small)
+                            .accessibilityLabel("Voice pack download")
+                    } else {
+                        ProgressView()
+                            .tint(p.accent)
+                            .controlSize(.small)
+                    }
+                }
+            }
+        }
+    }
+
+    private var appleSpeechRow: some View {
+        CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.compactShadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: 12,
+            seed: CueTheme.seed(for: "onboarding.voice.apple")
+        ) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Voice pack (\(appState.parakeetModelChoice.shortName))")
-                        .font(.system(size: 13.5, weight: .semibold))
+                    Text("Apple speech recognition")
+                        .font(CueTheme.bodyFont(size: 13.5, weight: .bold))
                         .foregroundStyle(p.textPrimary)
-                    Text(parakeetDetailLine)
-                        .font(.system(size: 11.5))
+                    Text(areRequiredVoiceModelsReady
+                        ? "Understands \(SpeechLanguagePlan.current.languageName) on this Mac. No voice pack needed."
+                        : "Understands \(SpeechLanguagePlan.current.languageName) on this Mac. Downloading speech detection (~2 MB).")
+                        .font(CueTheme.bodyFont(size: 11.5))
                         .foregroundStyle(p.textSecondary)
-                        .lineLimit(3)
+                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 if areRequiredVoiceModelsReady {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 18))
-                        .foregroundStyle(Color.green)
-                        .accessibilityLabel("Installed")
+                        .foregroundStyle(p.accent)
+                        .accessibilityLabel("Ready")
                 } else {
-                    Text(isVoicePackBusy ? "Downloading…" : "~630 MB")
-                        .font(.system(size: 11, weight: .semibold))
+                    Text(isVoicePackBusy ? "Downloading…" : "~2 MB")
+                        .font(CueTheme.monoFont(size: 10.5, weight: .semibold))
                         .foregroundStyle(p.badgeFg)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(Capsule().fill(p.badgeBg))
-                }
-            }
-            if isVoicePackBusy {
-                if let fraction = appState.parakeetDownloadFraction {
-                    ProgressView(value: fraction)
-                        .controlSize(.small)
-                        .accessibilityLabel("Voice pack download")
-                } else {
-                    ProgressView()
-                        .controlSize(.small)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(p.badgeBg)
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(p.border, lineWidth: CueTheme.Metrics.hairline))
+                        )
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(p.surface)
-                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-        )
-        .shadow(color: p.cardShadow, radius: 2, y: 1)
     }
 
-    /// Speech in a language the voice pack does not cover goes to Apple's on-device speech recognition.
-    private var appleSpeechRow: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Apple speech recognition")
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(p.textPrimary)
-                Text(areRequiredVoiceModelsReady
-                    ? "Understands \(SpeechLanguagePlan.current.languageName) on this Mac. No voice pack needed."
-                    : "Understands \(SpeechLanguagePlan.current.languageName) on this Mac. Downloading speech detection (~2 MB).")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(p.textSecondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            if areRequiredVoiceModelsReady {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Color.green)
-                    .accessibilityLabel("Ready")
-            } else {
-                Text(isVoicePackBusy ? "Downloading…" : "~2 MB")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(p.badgeFg)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(p.badgeBg))
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(p.surface)
-                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-        )
-        .shadow(color: p.cardShadow, radius: 2, y: 1)
-    }
-
-    /// "Hey Benson" is harder to trigger by accident than the name alone.
     private var wakePhraseRow: some View {
         let presets = VoiceLexicon.active.wake.selectablePhrases
         let current = WakePhraseChoice.from(wakeWord: appState.wakeWord, presets: presets)
-        return HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Wake phrase")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(p.textPrimary)
-                Text("\"Hey Benson\" is harder to trigger by accident")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(p.textSecondary)
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: 3) {
-                ForEach(presets, id: \.self) { preset in
-                    let selected = current == .preset(preset)
-                    Button {
-                        appState.wakeWord = preset
-                    } label: {
-                        Text(WakePhraseChoice.displayName(forPreset: preset))
-                            .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
-                            .foregroundStyle(selected ? p.segmentSelectedFg : p.textSecondary)
-                            .padding(.horizontal, 10)
-                            .frame(height: 26)
-                            .background(Capsule().fill(selected ? p.segmentSelectedBg : Color.clear))
+        return CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.compactShadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: 11,
+            seed: CueTheme.seed(for: "onboarding.voice.wake")
+        ) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Wake phrase")
+                        .font(CueTheme.bodyFont(size: 13, weight: .bold))
+                        .foregroundStyle(p.textPrimary)
+                    Text("\"Hey Cue\" is harder to trigger by accident")
+                        .font(CueTheme.bodyFont(size: 11.5))
+                        .foregroundStyle(p.textSecondary)
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 5) {
+                    ForEach(presets, id: \.self) { preset in
+                        let selected = current == .preset(preset)
+                        Button {
+                            appState.wakeWord = preset
+                        } label: {
+                            Text(WakePhraseChoice.displayName(forPreset: preset).replacingOccurrences(of: "Benson", with: "Cue"))
+                        }
+                        .buttonStyle(CueScribbleButtonStyle(
+                            variant: selected ? .primary : .secondary,
+                            isCircled: selected,
+                            isCompact: true,
+                            seed: CueTheme.seed(for: "onboarding.wake.\(preset)")
+                        ))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(3)
-            .background(Capsule().fill(p.segmentTrack))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(p.surface)
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-        )
     }
 
-    /// Left empty, Benson uses no name. Also in Settings.
     private var callMeRow: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("What should I call you?")
-                    .font(.system(size: 13, weight: .medium))
+        CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.compactShadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: 11,
+            seed: CueTheme.seed(for: "onboarding.voice.callme")
+        ) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("What should I call you?")
+                        .font(CueTheme.bodyFont(size: 13, weight: .bold))
+                        .foregroundStyle(p.textPrimary)
+                    Text("Your name, \"sir\", \"boss\", or leave it empty")
+                        .font(CueTheme.bodyFont(size: 11.5))
+                        .foregroundStyle(p.textSecondary)
+                }
+                Spacer(minLength: 8)
+                TextField("Optional", text: $appState.callMe)
+                    .textFieldStyle(.plain)
+                    .font(CueTheme.bodyFont(size: 12.5))
                     .foregroundStyle(p.textPrimary)
-                Text("Your name, \"sir\", \"boss\", or leave it empty")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(p.textSecondary)
-            }
-            Spacer(minLength: 8)
-            TextField("Optional", text: $appState.callMe)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12.5))
-                .foregroundStyle(p.textPrimary)
-                .padding(.horizontal, 11)
-                .frame(width: 128, height: 28)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .padding(.horizontal, 10)
+                    .frame(width: 124, height: 30)
+                    .background(
+                        CueWobblyRect(
+                            cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                            wobble: CueTheme.Metrics.inputWobble,
+                            seed: CueTheme.seed(for: "onboarding.callme.input"),
+                            anchored: true
+                        )
                         .fill(p.fieldBg)
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-                )
-                .accessibilityLabel("What should I call you? Optional")
+                        .overlay(
+                            CueWobblyRect(
+                                cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                                wobble: CueTheme.Metrics.inputWobble,
+                                seed: CueTheme.seed(for: "onboarding.callme.input"),
+                                anchored: true
+                            )
+                            .stroke(p.border, lineWidth: CueTheme.Metrics.hairline)
+                        )
+                    )
+                    .accessibilityLabel("What should I call you? Optional")
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(p.surface)
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-        )
     }
 
-    /// Voice ID is Beta and stays off unless chosen here or in Settings. Echo cancellation is under Show advanced
-    /// on the Voice page.
     private var optionalVoiceSafetySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Optional (Beta)")
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(p.textSecondary)
-            betaToggleRow(
-                title: "Voice ID",
-                detail: SpeakerVerifierController.isSupportedOnThisOS
-                    ? "Only act on your voice (~8 MB). Record three short phrases in Settings to finish."
-                    : "Only act on your voice. Needs macOS 15 or later.",
-                isOn: Binding(
-                    get: { appState.useSpeakerVerification },
-                    set: { enabled in
-                        appState.useSpeakerVerification = enabled
-                        if enabled && !appState.isSpeakerModelInstalled {
-                            Task { @MainActor in
-                                _ = await SpeakerVerifierController.shared.downloadModelIfNeeded { _ in }
-                                appState.isSpeakerModelInstalled = SpeakerVerifierController.shared.isModelInstalled
+        CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.compactShadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: 11,
+            seed: CueTheme.seed(for: "onboarding.voice.safety")
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Optional (Beta)")
+                    .font(CueTheme.monoFont(size: 10.5, weight: .bold))
+                    .foregroundStyle(p.accent)
+                betaToggleRow(
+                    title: "Voice ID",
+                    detail: SpeakerVerifierController.isSupportedOnThisOS
+                        ? "Only act on your voice (~8 MB). Record three short phrases in Settings to finish."
+                        : "Only act on your voice. Needs macOS 15 or later.",
+                    isOn: Binding(
+                        get: { appState.useSpeakerVerification },
+                        set: { enabled in
+                            appState.useSpeakerVerification = enabled
+                            if enabled && !appState.isSpeakerModelInstalled {
+                                Task { @MainActor in
+                                    _ = await SpeakerVerifierController.shared.downloadModelIfNeeded { _ in }
+                                    appState.isSpeakerModelInstalled = SpeakerVerifierController.shared.isModelInstalled
+                                }
                             }
                         }
-                    }
-                ),
-                enabled: SpeakerVerifierController.isSupportedOnThisOS
-            )
+                    ),
+                    enabled: SpeakerVerifierController.isSupportedOnThisOS
+                )
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(p.surface)
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-        )
     }
 
     private func betaToggleRow(title: String, detail: String, isOn: Binding<Bool>, enabled: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CueTheme.bodyFont(size: 13, weight: .bold))
                     .foregroundStyle(p.textPrimary)
                 Text(detail)
-                    .font(.system(size: 11.5))
+                    .font(CueTheme.bodyFont(size: 11.5))
                     .foregroundStyle(p.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Toggle(title, isOn: isOn)
-                .toggleStyle(BensonSwitchStyle())
+                .toggleStyle(CueScribbleToggleStyle())
                 .labelsHidden()
-                .controlSize(.small)
                 .disabled(!enabled)
                 .accessibilityLabel(title)
         }
     }
 
     private var launchAtLoginRow: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Launch at login")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(p.textPrimary)
-                Text("Opens Benson when your Mac starts, so it is always ready.")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(p.textSecondary)
-                    .lineLimit(2)
+        CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.compactShadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: 11,
+            seed: CueTheme.seed(for: "onboarding.voice.login")
+        ) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Launch at login")
+                        .font(CueTheme.bodyFont(size: 13, weight: .bold))
+                        .foregroundStyle(p.textPrimary)
+                    Text("Opens Cue when your Mac starts, so it is always ready.")
+                        .font(CueTheme.bodyFont(size: 11.5))
+                        .foregroundStyle(p.textSecondary)
+                        .lineLimit(2)
+                }
+                Spacer()
+                Toggle("Launch at login", isOn: $launchAtLogin)
+                    .toggleStyle(CueScribbleToggleStyle())
+                    .labelsHidden()
+                    .accessibilityLabel("Launch at login")
             }
-            Spacer()
-            Toggle("Launch at login", isOn: $launchAtLogin)
-            .toggleStyle(BensonSwitchStyle())
-            .labelsHidden()
-            .controlSize(.small)
-            .accessibilityLabel("Launch at login")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(p.surface)
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-        )
     }
 
     private var parakeetDetailLine: String {
@@ -1370,14 +1470,11 @@ struct OnboardingRootView: View {
         )
     }
 
-    /// Finishes setup at once. Any missing voice-pack models start (or keep) downloading in the
-    /// background; voice uses the built-in engine until they are ready, and typed commands never wait.
     private func finishVoiceSetup() {
         downloadError = nil
         OnboardingWindowController.startMissingVoicePackDownloads(appState)
         if initialStep == 0 { applyLaunchAtLogin() }
         appState.hasCompletedOnboarding = true
-        // "Continue anyway" passed it by, and voice is what Benson is for.
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { requestMicPermission() }
         go(to: OnboardingStep.done)
     }
@@ -1396,30 +1493,29 @@ struct OnboardingRootView: View {
         }
     }
 
-    // MARK: - Done
+    // MARK: - Step 5: Done
 
     private var doneStep: some View {
         VStack(spacing: 0) {
-            BensonMark(size: 62, showsPointer: false)
-                .overlay {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(.white)
-                }
+            CueMark(size: 82, pose: .happy)
                 .accessibilityHidden(true)
-                .padding(.top, 10)
-                .padding(.bottom, 12)
+                .padding(.top, 4)
+                .padding(.bottom, 6)
 
-            Text("You're all set")
-                .font(.system(size: 23, weight: .semibold))
-                .tracking(-0.4)
-                .foregroundStyle(p.textPrimary)
+            VStack(spacing: 3) {
+                Text("You're all set")
+                    .font(CueTheme.titleFont(size: 26))
+                    .foregroundStyle(p.textPrimary)
 
-            Text("Benson lives in your menu bar. Things to try:")
-                .font(.system(size: 13))
+                CueTitleUnderline(height: 6, seed: CueTheme.seed(for: "onboarding.done.underline"))
+                    .frame(width: 150)
+            }
+
+            Text("Cue lives in your menu bar. Things to try:")
+                .font(CueTheme.bodyFont(size: 13))
                 .foregroundStyle(p.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.top, 5)
+                .padding(.top, 6)
 
             if requiresParakeet, let pending = OnboardingWindowController.voicePackPendingNote(
                 isInstalled: areRequiredVoiceModelsReady,
@@ -1427,19 +1523,21 @@ struct OnboardingRootView: View {
                 progress: appState.parakeetDownloadFraction
             ) {
                 Text(pending)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(p.textTertiary)
+                    .font(CueTheme.bodyFont(size: 11))
+                    .foregroundStyle(p.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 6)
+                    .padding(.top, 4)
                     .padding(.horizontal, 6)
                     .accessibilityLabel(pending)
             }
 
             VStack(spacing: 7) {
+                let wakeDisplay = WakePhraseChoice.displayName(forPreset: appState.wakeWord.lowercased())
+                    .replacingOccurrences(of: "Benson", with: "Cue")
                 tipRow(
                     icon: "waveform",
-                    headline: "\"\(WakePhraseChoice.displayName(forPreset: appState.wakeWord.lowercased())), open YouTube\"",
+                    headline: "\"\(wakeDisplay), open YouTube\"",
                     detail: "Say it once, then keep talking naturally"
                 )
                 tipRow(
@@ -1454,50 +1552,58 @@ struct OnboardingRootView: View {
                 )
                 tipRow(
                     icon: "command",
-                    headline: appState.commandShortcut.name ?? "Type to Benson from its menu",
+                    headline: appState.commandShortcut.name ?? "Type to Cue from its menu",
                     detail: appState.commandShortcut.name == nil ? "When you would rather not talk" : "Press to talk without its name, twice to type"
                 )
                 tipRow(
                     icon: "stop.circle",
-                    headline: "To stop Benson",
+                    headline: "To stop Cue",
                     detail: "Press Esc twice, say \"stop\", or click the square on the pill"
                 )
             }
-            .padding(.top, 14)
+            .padding(.top, 10)
 
             Spacer(minLength: 8)
 
             Button(action: onClose) {
-                Text("Start Using Benson")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(p.primaryFg)
+                Text("Start Using Cue")
                     .frame(maxWidth: .infinity)
-                    .frame(height: 41)
-                    .background(Capsule().fill(p.primaryBg))
+                    .frame(height: 22)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CueScribbleButtonStyle(
+                variant: .primary,
+                seed: CueTheme.seed(for: "onboarding.done.start")
+            ))
         }
     }
 
     // MARK: - Shared Helpers
 
-    private func stepHeader(title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 22, weight: .semibold))
-                .tracking(-0.35)
-                .foregroundStyle(p.textPrimary)
-            Text(subtitle)
-                .font(.system(size: 13))
-                .foregroundStyle(p.textSecondary)
-                .lineSpacing(2)
+    private func stepHeader(title: String, subtitle: String, pose: CueMascotPose, seedKey: String) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            CueMark(size: 56, pose: pose)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(CueTheme.titleFont(size: 22))
+                    .foregroundStyle(p.textPrimary)
+                CueTitleUnderline(height: 6, seed: CueTheme.seed(for: "\(seedKey).underline"))
+                    .frame(maxWidth: 180)
+                Text(subtitle)
+                    .font(CueTheme.bodyFont(size: 12.5))
+                    .foregroundStyle(p.textSecondary)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
     }
 
     private func inputField(label: String, placeholder: String, text: Binding<String>, isSecure: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             Text(label)
-                .font(.system(size: 12, weight: .medium))
+                .font(CueTheme.bodyFont(size: 12, weight: .semibold))
                 .foregroundStyle(p.textSecondary)
             Group {
                 if isSecure {
@@ -1507,94 +1613,105 @@ struct OnboardingRootView: View {
                 }
             }
             .textFieldStyle(.plain)
-            .font(.system(size: 13, design: .monospaced))
+            .font(CueTheme.monoFont(size: 12.5))
             .foregroundStyle(p.textPrimary)
             .padding(.horizontal, 12)
-            .frame(height: 38)
+            .frame(height: 36)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(p.fieldBg)
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(p.border, lineWidth: 0.85))
+                CueWobblyRect(
+                    cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                    wobble: CueTheme.Metrics.inputWobble,
+                    seed: CueTheme.seed(for: "onboarding.input.\(label)"),
+                    anchored: true
+                )
+                .fill(p.fieldBg)
+                .overlay(
+                    CueWobblyRect(
+                        cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                        wobble: CueTheme.Metrics.inputWobble,
+                        seed: CueTheme.seed(for: "onboarding.input.\(label)"),
+                        anchored: true
+                    )
+                    .stroke(p.border, lineWidth: CueTheme.Metrics.hairline)
+                )
             )
-            .shadow(color: p.cardShadow, radius: 1.5, y: 1)
         }
     }
 
     private func permissionRow(icon: String, title: String, detail: String, detailLines: Int = 2, granted: Bool, onAllow: @escaping () -> Void) -> some View {
-        HStack(spacing: 13) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(p.iconTileBg)
-                    .frame(width: 36, height: 36)
-                Image(systemName: icon)
-                    .font(.system(size: 14.5, weight: .medium))
-                    .foregroundStyle(p.iconTileFg)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(p.textPrimary)
-                Text(detail)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(p.textSecondary)
-                    .lineLimit(detailLines)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            if granted {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Color.green)
-            } else {
-                Button(action: onAllow) {
-                    Text("Allow")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(p.secondaryFg)
-                        .frame(width: 56, height: 27)
-                        .background(
-                            Capsule()
-                                .fill(p.secondaryBg)
-                                .overlay(Capsule().strokeBorder(p.border, lineWidth: 0.6))
-                        )
+        CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.compactShadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: 12,
+            seed: CueTheme.seed(for: "onboarding.perm.\(title)")
+        ) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(p.iconTileBg)
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(p.border, lineWidth: CueTheme.Metrics.hairline))
+                        .frame(width: 34, height: 34)
+                    Image(systemName: icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(granted ? p.accent : p.iconTileFg)
                 }
-                .buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(CueTheme.bodyFont(size: 13.5, weight: .bold))
+                        .foregroundStyle(p.textPrimary)
+                    Text(detail)
+                        .font(CueTheme.bodyFont(size: 11.5))
+                        .foregroundStyle(p.textSecondary)
+                        .lineLimit(detailLines)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                if granted {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(p.accent)
+                } else {
+                    Button("Allow", action: onAllow)
+                        .buttonStyle(CueScribbleButtonStyle(
+                            variant: .secondary,
+                            isCompact: true,
+                            seed: CueTheme.seed(for: "onboarding.allow.\(title)")
+                        ))
+                }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(p.surface)
-                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-        )
-        .shadow(color: p.cardShadow, radius: 2, y: 1)
     }
 
     private func tipRow(icon: String, headline: String, detail: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(p.iconTileFg)
-                .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.iconTileBg))
-            VStack(alignment: .leading, spacing: 1.5) {
-                Text(headline)
+        CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.compactCornerRadius,
+            shadowOffset: CueTheme.Metrics.toggleShadowOffset,
+            lineWidth: CueTheme.Metrics.hairline,
+            padding: 9,
+            seed: CueTheme.seed(for: "onboarding.tip.\(icon)")
+        ) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(p.textPrimary)
-                Text(detail)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(p.textSecondary)
+                    .foregroundStyle(p.accent)
+                    .frame(width: 28, height: 28)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7)
+                            .fill(p.iconTileBg)
+                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(p.border, lineWidth: 1))
+                    )
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(headline)
+                        .font(CueTheme.bodyFont(size: 12.5, weight: .bold))
+                        .foregroundStyle(p.textPrimary)
+                    Text(detail)
+                        .font(CueTheme.bodyFont(size: 11))
+                        .foregroundStyle(p.textSecondary)
+                }
+                Spacer()
             }
-            Spacer()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(p.surface)
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.border, lineWidth: 0.8))
-        )
-        .shadow(color: p.cardShadow, radius: 1.5, y: 1)
     }
 
     private func footerNav(
@@ -1609,31 +1726,25 @@ struct OnboardingRootView: View {
             if let backStep {
                 Button { go(to: backStep) } label: {
                     Text("Back")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(p.secondaryFg)
-                        .frame(width: 82, height: 40)
-                        .background(
-                            Capsule()
-                                .fill(p.secondaryBg)
-                                .overlay(Capsule().strokeBorder(p.border, lineWidth: 0.7))
-                        )
+                        .frame(width: 56, height: 22)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CueScribbleButtonStyle(
+                    variant: .secondary,
+                    seed: CueTheme.seed(for: "onboarding.back")
+                ))
                 .disabled(backDisabled)
-                .opacity(backDisabled ? 0.55 : 1.0)
             }
 
             Button(action: primaryAction) {
                 Text(primaryTitle)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(primaryHighlighted ? p.primaryFg : p.primaryMutedFg)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 40)
-                    .background(Capsule().fill(primaryHighlighted ? p.primaryBg : p.primaryMutedBg))
+                    .frame(height: 22)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CueScribbleButtonStyle(
+                variant: primaryHighlighted ? .primary : .secondary,
+                seed: CueTheme.seed(for: "onboarding.next")
+            ))
             .disabled(primaryDisabled)
-            .opacity(primaryDisabled ? 0.65 : 1.0)
         }
     }
 }

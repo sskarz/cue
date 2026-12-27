@@ -78,7 +78,7 @@ public enum KeychainStore {
     public static func describeError(_ status: OSStatus) -> String {
         switch status {
         case errSecAuthFailed:
-            return "Keychain denied access (click Always Allow or rebuild with Benson Local Dev cert)"
+            return "Keychain denied access (click Always Allow or rebuild with Cue Local Dev cert)"
         case errSecUserCanceled:
             return "Keychain prompt canceled"
         case errSecDuplicateItem:

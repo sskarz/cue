@@ -21,30 +21,32 @@ extension SettingsPage {
     }
 }
 
-/// A white SF Symbol on a colored rounded square, like the System Settings sidebar.
+/// A hand-drawn monochrome SF Symbol tile matching Aere Browser's Scribble ink style.
 struct SettingsIconTile: View {
     let symbol: String
     let tint: Color
     var size: CGFloat = 20
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [tint.opacity(0.92), tint],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
-            )
+        let dark = colorScheme == .dark
+        let paper = CueTheme.Swatches.paper.color(dark: dark)
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let shape = CueWobblyRect(
+            cornerRadius: size * 0.27,
+            wobble: CueTheme.Metrics.iconWobble,
+            seed: CueTheme.seed(for: "icon.\(symbol)"),
+            anchored: true
+        )
+
+        shape
+            .fill(paper)
+            .overlay(shape.stroke(tint == ink ? ink : tint, lineWidth: CueTheme.Metrics.hairline))
             .frame(width: size, height: size)
             .overlay(
                 Image(systemName: symbol)
-                    .font(.system(size: size * 0.56, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: size * 0.52, weight: .semibold))
+                    .foregroundStyle(tint)
                     .symbolRenderingMode(.monochrome)
             )
             .accessibilityHidden(true)
@@ -60,10 +62,11 @@ struct SettingLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
+                .font(CueTheme.bodyFont(size: 13, weight: .medium))
             if let detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(detailTint ?? Color.secondary)
+                    .font(CueTheme.bodyFont(size: 11.5))
+                    .foregroundStyle(detailTint ?? CueTheme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -111,7 +114,7 @@ struct SettingsToggle: View {
         Toggle(isOn: $isOn) {
             SettingLabel(title: title, detail: detail, detailTint: detailTint)
         }
-        .toggleStyle(BensonSwitchStyle())
+        .toggleStyle(CueScribbleToggleStyle())
         .settingAnchor(entry)
     }
 }
@@ -132,7 +135,7 @@ struct SettingsToggleWithAccessory<Accessory: View>: View {
             HStack(spacing: 10) {
                 accessory()
                 Toggle(title, isOn: $isOn)
-                    .toggleStyle(BensonSwitchStyle())
+                    .toggleStyle(CueScribbleToggleStyle())
                     .labelsHidden()
                     .disabled(!isToggleEnabled)
                     .accessibilityLabel(title)
@@ -189,42 +192,57 @@ struct SettingsNote: View {
     }
 }
 
-/// A small capsule status, such as "Allowed" or "Installed".
+/// A small boxed status tag, such as "Allowed" or "Installed".
 struct SettingsStatusBadge: View {
     let text: String
     var systemImage: String? = nil
     var tint: Color = .green
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let paper = CueTheme.Swatches.paper.color(dark: dark)
         HStack(spacing: 4) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 10, weight: .bold))
             }
             Text(text)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(CueTheme.monoFont(size: 10.5, weight: .semibold))
         }
         .foregroundStyle(tint)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(Capsule().fill(tint.opacity(0.13)))
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(paper)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(tint, lineWidth: CueTheme.Metrics.hairline))
+        )
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Icon, title and one line about the page, at the top of every page.
+/// Icon, New York Bold Italic title with red marker underline, and summary line at the top of every page.
 struct SettingsPageHeader: View {
     let page: SettingsPage
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+
         HStack(spacing: 13) {
-            SettingsIconTile(symbol: page.symbol, tint: page.tint, size: 38)
-            VStack(alignment: .leading, spacing: 2) {
+            SettingsIconTile(symbol: page.symbol, tint: CueTheme.Swatches.accent.color(dark: dark), size: 38)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(page.title)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(CueTheme.titleFont(size: 22))
+                    .foregroundStyle(ink)
+                CueTitleUnderline(height: 5, seed: CueTheme.seed(for: "settings.header.\(page.rawValue)"))
+                    .frame(maxWidth: 160)
                 Text(page.summary)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(CueTheme.bodyFont(size: 12.5))
+                    .foregroundStyle(inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -239,22 +257,24 @@ struct SettingsPageHeader: View {
 struct SettingsAdvancedToggle: View {
     let page: SettingsPage
     @EnvironmentObject private var navigator: SettingsNavigator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let expanded = navigator.isAdvancedExpanded(page)
         Section {
             Button {
-                withAnimation(.snappy(duration: 0.22)) {
+                withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduceMotion)) {
                     navigator.setAdvancedExpanded(page, !expanded)
                 }
             } label: {
                 HStack {
                     Text(expanded ? "Hide advanced" : "Show advanced")
-                        .foregroundStyle(.secondary)
+                        .font(CueTheme.bodyFont(size: 12.5, weight: .semibold))
+                        .foregroundStyle(CueTheme.inkSecondary)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(CueTheme.inkSecondary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
                 .contentShape(Rectangle())
@@ -267,7 +287,7 @@ struct SettingsAdvancedToggle: View {
     }
 }
 
-/// The scrolling grouped form every page uses, with the page header first and search scrolling.
+/// The scrolling grouped form every page uses, styled over Aere's dot-grid warm paper canvas.
 struct SettingsForm<Content: View>: View {
     let page: SettingsPage
     var showsHeader: Bool = true
@@ -285,6 +305,8 @@ struct SettingsForm<Content: View>: View {
                 content()
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.clear)
             .onAppear { scrollIfNeeded(proxy) }
             .onChange(of: navigator.scrollTarget) { _, _ in scrollIfNeeded(proxy) }
         }
@@ -297,7 +319,7 @@ struct SettingsForm<Content: View>: View {
         Task { @MainActor in
             // Let a just-opened "Show advanced" section lay out first.
             try? await Task.sleep(nanoseconds: 120_000_000)
-            withAnimation(.easeInOut(duration: 0.25)) {
+            withAnimation(CueMotion.fastStart(duration: CueMotion.Timing.panel)) {
                 proxy.scrollTo(target, anchor: .center)
             }
             if navigator.scrollTarget == target {
@@ -332,7 +354,28 @@ struct SettingsKeyRow<Field: Hashable>: View {
                         .accessibilityLabel("Remove \(title)")
                 } else {
                     SecureField(title, text: $input, prompt: Text(placeholder))
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.plain)
+                        .font(CueTheme.monoFont(size: 12))
+                        .padding(.horizontal, 9)
+                        .frame(height: 28)
+                        .background(
+                            CueWobblyRect(
+                                cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                                wobble: CueTheme.Metrics.inputWobble,
+                                seed: CueTheme.seed(for: "key.\(title)"),
+                                anchored: true
+                            )
+                            .fill(CueTheme.paper)
+                            .overlay(
+                                CueWobblyRect(
+                                    cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                                    wobble: CueTheme.Metrics.inputWobble,
+                                    seed: CueTheme.seed(for: "key.\(title)"),
+                                    anchored: true
+                                )
+                                .stroke(CueTheme.ink, lineWidth: CueTheme.Metrics.hairline)
+                            )
+                        )
                         .labelsHidden()
                         .multilineTextAlignment(.leading)
                         .autocorrectionDisabled()
@@ -341,6 +384,7 @@ struct SettingsKeyRow<Field: Hashable>: View {
                         .onSubmit(onSave)
                         .accessibilityLabel(title)
                     Button("Save", action: onSave)
+                        .buttonStyle(CueScribbleButtonStyle(variant: .primary, isCompact: true, seed: CueTheme.seed(for: "save.\(title)")))
                         .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityLabel("Save \(title)")
                 }

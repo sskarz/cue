@@ -44,7 +44,7 @@ final class OpenRouterTests: XCTestCase {
 
     func testCatalogConstantsAndAnthropicMessagesRouting() {
         XCTAssertEqual(OpenRouterCatalog.defaultModel, "anthropic/claude-haiku-5.5")
-        XCTAssertEqual(OpenRouterCatalog.appTitle, "Benson")
+        XCTAssertEqual(OpenRouterCatalog.appTitle, "Cue")
         XCTAssertEqual(OpenRouterCatalog.appReferer, "https://github.com/kenveroworks/benson")
 
         XCTAssertTrue(OpenRouterCatalog.usesAnthropicMessagesAPI(modelID: "anthropic/claude-haiku-5.5"))
@@ -98,7 +98,7 @@ final class OpenRouterTests: XCTestCase {
         XCTAssertEqual(routerReq.value(forHTTPHeaderField: "Authorization"), "Bearer or-test-key")
         XCTAssertNil(routerReq.value(forHTTPHeaderField: "x-api-key"))
         XCTAssertEqual(routerReq.value(forHTTPHeaderField: "anthropic-version"), "2023-06-01")
-        XCTAssertEqual(routerReq.value(forHTTPHeaderField: "X-Title"), "Benson")
+        XCTAssertEqual(routerReq.value(forHTTPHeaderField: "X-Title"), "Cue")
         XCTAssertEqual(routerReq.value(forHTTPHeaderField: "HTTP-Referer"), "https://github.com/kenveroworks/benson")
         XCTAssertEqual(routerReq.value(forHTTPHeaderField: "Accept"), "text/event-stream")
 
@@ -184,7 +184,7 @@ final class OpenRouterTests: XCTestCase {
                 streaming: streaming
             )
             XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer or-test-key")
-            XCTAssertEqual(req.value(forHTTPHeaderField: "X-Title"), "Benson")
+            XCTAssertEqual(req.value(forHTTPHeaderField: "X-Title"), "Cue")
             XCTAssertEqual(req.value(forHTTPHeaderField: "HTTP-Referer"), "https://github.com/kenveroworks/benson")
         }
     }

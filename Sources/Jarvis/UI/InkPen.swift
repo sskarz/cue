@@ -50,7 +50,7 @@ struct InkLine: Sendable, Equatable {
 
 /// Draws lines as a hand with a pen would: they swell and thin out, drift a little, and no corner is quite exact.
 struct InkPen {
-    static let width: CGFloat = 3
+    static let width: CGFloat = CueTheme.Metrics.marker
     /// Bradley Hand comes with macOS. Letters it does not have are drawn in the system font.
     static let handwriting = "BradleyHandITCTT-Bold"
 

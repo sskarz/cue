@@ -653,7 +653,7 @@ public final class BrowserPageAgent: @unchecked Sendable {
         case .disabled:
             return "#\(id) is turned off (disabled)."
         case .passwordField:
-            return "Benson does not fill password fields. Ask the user to type it."
+            return "Cue does not fill password fields. Ask the user to type it."
         case .sensitiveSite:
             return SensitiveSites.refusal(for: .builtIn)
         case .notEditable:

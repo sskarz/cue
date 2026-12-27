@@ -128,8 +128,8 @@ struct ModelKeysSettingsPage: View {
                 SettingLabel(
                     title: "Provider",
                     detail: appState.providerChoice == .custom
-                        ? "Any OpenAI-compatible server, such as Ollama, LM Studio, MLX or vLLM. Benson is tuned best for Claude Haiku 5.5."
-                        : "Benson is tuned best for Claude Haiku 5.5."
+                        ? "Any OpenAI-compatible server, such as Ollama, LM Studio, MLX or vLLM. Cue is tuned best for Claude Haiku 5.5."
+                        : "Cue is tuned best for Claude Haiku 5.5."
                 )
             }
             .accessibilityLabel("Provider")
@@ -153,7 +153,7 @@ struct ModelKeysSettingsPage: View {
                 OpenRouterModelPicker(selection: $appState.openRouterModelID, listHeight: 190)
                     .settingAnchor(SettingsIndex.openRouterModel)
             case .openAI:
-                SettingsRow(title: "Model", detail: "The OpenAI model Benson uses.") {
+                SettingsRow(title: "Model", detail: "The OpenAI model Cue uses.") {
                     SettingsStatusBadge(text: "GPT-6 Luna", tint: .secondary)
                 }
                 SettingsKeyRow(
@@ -178,7 +178,7 @@ struct ModelKeysSettingsPage: View {
             case .custom:
                 EmptyView()
             default:
-                SettingsRow(title: "Model", detail: "The model Benson is tuned for.") {
+                SettingsRow(title: "Model", detail: "The model Cue is tuned for.") {
                     SettingsStatusBadge(text: "Claude Haiku 5.5", tint: .accentColor)
                 }
                 SettingsKeyRow(
@@ -211,7 +211,7 @@ struct ModelKeysSettingsPage: View {
         SettingsRow(
             title: "Sign in with OpenRouter",
             detail: openRouterSignIn.failureMessage ?? (openRouterSignIn.isWaiting
-                ? "Approve Benson in your browser. The new key goes to your Keychain."
+                ? "Approve Cue in your browser. The new key goes to your Keychain."
                 : "Opens OpenRouter in your browser and saves a key for your account to your Keychain."),
             detailTint: openRouterSignIn.failureMessage != nil ? .orange : nil,
             entry: SettingsIndex.openRouterSignIn
@@ -399,7 +399,7 @@ struct ModelKeysSettingsPage: View {
             Section("Anthropic") {
                 SettingsToggle(
                     title: "Server-side web search",
-                    detail: "Experimental. Search results arrive in the same reply for $10 per 1,000 searches on top of tokens. Benson's own search works without it.",
+                    detail: "Experimental. Search results arrive in the same reply for $10 per 1,000 searches on top of tokens. Cue's own search works without it.",
                     isOn: $appState.anthropicServerWebSearch,
                     entry: SettingsIndex.serverWebSearch
                 )
@@ -485,7 +485,7 @@ struct ModelKeysSettingsPage: View {
         } header: {
             Text("Helper keys")
         } footer: {
-            Text("Optional keys that make Benson faster and more accurate. With one saved, Benson also starts the model while it checks open-mic speech. Each key stays in your Keychain.")
+            Text("Optional keys that make Cue faster and more accurate. With one saved, Cue also starts the model while it checks open-mic speech. Each key stays in your Keychain.")
                 .foregroundStyle(.secondary)
         }
     }

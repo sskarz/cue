@@ -103,7 +103,7 @@ public enum ErrorPresenter {
         if low.hasPrefix("no api key") {
             return FriendlyError(
                 kind: .missingKey,
-                message: "Benson needs an API key before it can act. Add an Anthropic, OpenAI, or OpenRouter key in Settings.",
+                message: "Cue needs an API key before it can act. Add an Anthropic, OpenAI, or OpenRouter key in Settings.",
                 pillLabel: "No API key",
                 actionLabel: "Add Key",
                 action: .openSettings
@@ -196,7 +196,7 @@ public enum ErrorPresenter {
         if offlineCues.contains(where: { low.contains($0) }) {
             return FriendlyError(
                 kind: .offline,
-                message: "Benson can't reach \(name). Check your internet connection and try again.",
+                message: "Cue can't reach \(name). Check your internet connection and try again.",
                 pillLabel: "Offline"
             )
         }
@@ -239,7 +239,7 @@ public enum ErrorPresenter {
         case .missingKey:
             return FriendlyError(
                 kind: .missingKey,
-                message: message(fallback: "Benson needs an API key before it can act. Add an Anthropic, OpenAI, or OpenRouter key in Settings."),
+                message: message(fallback: "Cue needs an API key before it can act. Add an Anthropic, OpenAI, or OpenRouter key in Settings."),
                 pillLabel: "No API key",
                 actionLabel: "Add Key",
                 action: .openSettings
@@ -292,7 +292,7 @@ public enum ErrorPresenter {
         case .network:
             return FriendlyError(
                 kind: .offline,
-                message: message(fallback: "Benson can't reach \(name). Check your internet connection and try again."),
+                message: message(fallback: "Cue can't reach \(name). Check your internet connection and try again."),
                 pillLabel: "Offline"
             )
         case .timeout:
@@ -416,7 +416,7 @@ public enum APIKeyValidator {
             guard let url = URL(string: "https://openrouter.ai/api/v1/key") else { return nil }
             request = URLRequest(url: url)
             request.setValue("Bearer \(trimmedKey)", forHTTPHeaderField: "Authorization")
-            request.setValue("Benson", forHTTPHeaderField: "X-Title")
+            request.setValue("Cue", forHTTPHeaderField: "X-Title")
             request.setValue("https://github.com/kenveroworks/benson", forHTTPHeaderField: "HTTP-Referer")
         case .custom(let baseURL):
             // Same rule as the chat client: HTTPS anywhere, plain HTTP only to this Mac. A key is
@@ -502,17 +502,17 @@ public enum AccessibilityAnnouncer {
     public nonisolated static func phaseAnnouncement(from old: JarvisPhase, to new: JarvisPhase) -> String? {
         switch new {
         case .listening:
-            return "Benson is listening"
+            return "Cue is listening"
         case .thinking:
-            return old == .acting ? nil : "Benson is thinking"
+            return old == .acting ? nil : "Cue is thinking"
         case .acting:
-            return old == .thinking || old == .listening || old == .sleeping ? "Benson is working" : nil
+            return old == .thinking || old == .listening || old == .sleeping ? "Cue is working" : nil
         case .confirming:
             return nil // The confirmation card announces itself with the action summary.
         case .error:
-            return "Benson hit a problem"
+            return "Cue hit a problem"
         case .sleeping:
-            return (old == .acting || old == .thinking) ? "Benson is done" : nil
+            return (old == .acting || old == .thinking) ? "Cue is done" : nil
         }
     }
 

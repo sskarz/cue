@@ -34,7 +34,7 @@ public enum NativeHostInstaller {
     public static func manifestData(hostPath: String) -> Data {
         let manifest: [String: Any] = [
             "name": BrowserBridgeProtocol.hostName,
-            "description": "Benson browser bridge",
+            "description": "Cue browser bridge",
             "path": hostPath,
             "type": "stdio",
             "allowed_origins": BrowserBridgeProtocol.allowedOrigins

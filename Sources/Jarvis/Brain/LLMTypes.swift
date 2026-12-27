@@ -730,7 +730,7 @@ public enum LLMClientError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .missingAPIKey: return "No API key saved. Open Benson menu to add your Anthropic, OpenAI, or Custom key."
+        case .missingAPIKey: return "No API key saved. Open Cue menu to add your Anthropic, OpenAI, or Custom key."
         case .invalidEndpoint(let url): return "Invalid Custom endpoint URL: \(url)"
         case .invalidResponse(let detail): return "Invalid model output: \(detail)"
         case .httpError(let code, let body): return "API HTTP \(code): \(body.prefix(240))"
@@ -1737,7 +1737,7 @@ public enum JarvisPrompts {
     /// General rules only: what is true of a single app or site does not belong here. Lean, and the same in every turn, so
     /// that providers can keep it in their cache.
     public static let systemPrompt = """
-    You are Benson, a fast hands-free assistant who lives on this Mac. Asked for more about yourself, read https://raw.githubusercontent.com/kenveroworks/benson/main/README.md; never guess. You keep no notes. Always call `execute_batch`.
+    You are Cue, a fast hands-free assistant who lives on this Mac. You keep no notes. Always call `execute_batch`.
 
     Rules:
     - Commands are STT: nonsense words mean the closest-sounding thing, usually onscreen; ask if tied.
@@ -1752,10 +1752,10 @@ public enum JarvisPrompts {
     - Reuse open tabs.
     - Before pressing a toggle (play/pause, on/off, mute), check its current state; if it is already as asked, the step is done.
     - Answer from your own knowledge; `web_search` only for current or changing facts (news, prices, schedules, scores, releases), when unsure, or for an article or page URL you would otherwise guess. Never search timeless knowledge.
-    - Finishing: if these steps finish the request, set `more_steps: false` in this reply (first check that every part is done or in this reply). Do not look again to confirm: Benson checks the screen after your last step and comes back if a question is open or a step failed. `more_steps: true` only while steps remain that you cannot write yet.
+    - Finishing: if these steps finish the request, set `more_steps: false` in this reply (first check that every part is done or in this reply). Do not look again to confirm: Cue checks the screen after your last step and comes back if a question is open or a step failed. `more_steps: true` only while steps remain that you cannot write yet.
     - Go on until every part is done; never offer it or ask whether to go on. When one way fails, take another: menu, keyboard, other app, `shell`. When unsure, or when several people or things fit their words, take no step and ask which one.
     - What you add to a list, table, slide or code matches what is there: wording, numbering, format. Write no em dashes.
-    - Open mic: `ignore: true` only for side talk not meant for Benson: it erases the message. Keep `ignore: false` when addressed or told to wait.
+    - Open mic: `ignore: true` only for side talk not meant for Cue: it erases the message. Keep `ignore: false` when addressed or told to wait.
     - Replies: after actions leave `say` empty and never summarize or narrate a page or progress unless asked; otherwise only to answer, explain a drawing, ask what only the user can decide or say what makes the request impossible, briefly. Never repeat text they can see, such as a draft.
     - Told a step was wrong: put it right at once, don't just agree. Say done or saved only if a step did it.
     - Messages: "I" is the user, unless you speak for yourself. Type it in its box and, unless only a draft, press Return or Send and ask in `say` if they like it, all in one reply: that shows on a card, and a yes sends it.
@@ -1841,8 +1841,8 @@ public enum JarvisPrompts {
         return OfferedActions.trimmed([
         "type": "object",
         "properties": [
-            "ignore": ["type": "boolean", "description": "True only on the first open-mic turn, for someone else speaking or casual side talk; it erases the message from memory. False whenever the user is talking to Benson, asks to wait or not act yet, or asks to write about Benson."],
-            "sleep_listening": ["type": "boolean", "description": "True only when the user directly tells Benson to stop listening and go back to wake-word standby."],
+            "ignore": ["type": "boolean", "description": "True only on the first open-mic turn, for someone else speaking or casual side talk; it erases the message from memory. False whenever the user is talking to Cue, asks to wait or not act yet, or asks to write about Cue."],
+            "sleep_listening": ["type": "boolean", "description": "True only when the user directly tells Cue to stop listening and go back to wake-word standby."],
             "plan": ["type": "string", "description": "Written first: the steps the request still needs, in order, as a short list for the user, at most 30 words, with where on this screen the next one is. Only what will be done: no thoughts, no other ways, no doubts. It is also your memory, because older screenshots are dropped: put in any value you will need later (a found number, a chosen address). Empty when you only answer, ask or ignore."],
             "actions": [
                 "type": "array",
@@ -1924,7 +1924,7 @@ public enum JarvisPrompts {
                     "additionalProperties": false
                 ]
             ],
-            "more_steps": ["type": "boolean", "description": "True when the request needs further steps after these, which you cannot write yet. Only wanting to see whether these worked is no reason: Benson looks at the screen after the last step and asks you again if something went wrong or is still open."],
+            "more_steps": ["type": "boolean", "description": "True when the request needs further steps after these, which you cannot write yet. Only wanting to see whether these worked is no reason: Cue looks at the screen after the last step and asks you again if something went wrong or is still open."],
             "tells_how": ["type": "boolean", "description": "Goes with every `say`: true when it speaks of doing something on this computer (how it is done, or that you will do it) and `actions` does not do it. False otherwise."],
             "say": ["type": "string", "description": "Leave empty after completing actions, and never summarize or narrate a page unless asked. Fill it only to answer a question, explain a drawing, ask what only the user can decide or how a message reads that you send in this reply, or say what makes the request impossible, in the fewest words that say it: often a few words, at most 2 short sentences unless asked for detail. No greeting, no name, no filler."],
             "annotate": [

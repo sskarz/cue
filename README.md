@@ -1,39 +1,28 @@
 <p align="center">
-  <img src="docs/logo.svg" width="96" height="96" alt="Benson logo" />
+  <img src="docs/logo.svg" width="96" height="96" alt="Cue logo" />
 </p>
 
-<h1 align="center">Benson</h1>
+<h1 align="center">Aere Cue</h1>
 
 <p align="center">
-  <strong>The fastest open-source Skydive alternative for macOS, Windows and Linux.</strong><br/>
+  <strong>Open-source voice and computer-use assistant for macOS, Windows and Linux.</strong><br/>
   Tell it what you want, and it looks at your screen, then clicks and types to get it done.<br/>
   Local-first voice, streaming actions that start before you finish speaking, BYOK, zero subscription.
 </p>
 
 <p align="center">
-  <a href="https://usebenson.com"><strong>usebenson.com</strong></a>
-  &nbsp;·&nbsp; <a href="https://github.com/kenveroworks/benson/releases/latest"><strong>Download for Mac, Windows and Linux</strong></a>
+  <sub>Forked from <a href="https://github.com/kenveroworks/benson">Benson by Kenvero Works</a> (MIT License).</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/sskarz/cue/releases/latest"><strong>Releases</strong></a>
   &nbsp;·&nbsp; <a href="#what-it-can-do">What it can do</a>
   &nbsp;·&nbsp; <a href="#install">Install</a>
   &nbsp;·&nbsp; <a href="docs/building.md">Build from source</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kenveroworks/benson/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkenveroworks%2Fbenson%2Fbadges%2Fdownloads.json" alt="App downloads" /></a>
-</p>
-
-<p align="center">Sponsored by</p>
-
-<p align="center">
-  <a href="https://openrouter.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/sponsors/openrouter-dark.svg" /><img src="docs/sponsors/openrouter-light.svg" width="31" height="22" align="absmiddle" alt="OpenRouter logo" /></picture></a>&nbsp;&nbsp;<a href="https://openrouter.ai"><strong>OpenRouter</strong></a>
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://instabox.sh"><img src="docs/sponsors/instabox.svg" width="28" height="28" align="absmiddle" alt="InstaBox logo" /></a>&nbsp;&nbsp;<a href="https://instabox.sh"><strong>InstaBox</strong></a> (YC)
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://revyl.com"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/sponsors/revyl-dark.svg" /><img src="docs/sponsors/revyl-light.svg" width="36" height="36" align="absmiddle" alt="Revyl logo" /></picture></a>&nbsp;&nbsp;<a href="https://revyl.com"><strong>Revyl</strong></a>
-</p>
-
-<p align="center">
-  <img src="docs/hud-states.png" width="560" alt="Benson's bar: Listening, Thinking, Opening Mail, Waiting for you" />
+  <img src="docs/hud-states.png" width="560" alt="Cue's bar: Listening, Thinking, Opening Mail, Waiting for you" />
 </p>
 
 <p align="center">
@@ -60,7 +49,7 @@ https://github.com/user-attachments/assets/741c644b-6151-4a25-bf29-160ae0257f5a
 - **Answers about your screen:** point at something and ask "what is this?"
 - **Shows you how:** draws on your screen and guides you step by step
 - **Tells you when it's done:** ask it to let you know when something on screen finishes
-- **Learns skills:** tell Benson what a skill should do, or do the task once and say "save that as a skill called morning setup". After that, just say "Benson, morning setup" (Mac)
+- **Learns skills:** tell Cue what a skill should do, or do the task once and say "save that as a skill called morning setup". After that, just say "Cue, morning setup" (Mac)
 - **Runs your shortcuts:** say "when I say good morning, open Mail then open Calendar" once, then just say "good morning" (Mac)
 - **Does the basics for free:** opening apps, scrolling, dictation and undo use no AI credits
 - **Asks first:** you confirm before it deletes files, pays or sends a message it wrote, and you can say what to change
@@ -71,19 +60,19 @@ https://github.com/user-attachments/assets/741c644b-6151-4a25-bf29-160ae0257f5a
 
 ## Five things to try
 
-1. **"Benson, open my calendar and show me what's on tomorrow"**
+1. **"Cue, open my calendar and show me what's on tomorrow"**
 2. **"What is this?"** while pointing at something
 3. **"Reply to the last email and say thanks"**
 4. **"Tell me when this build finishes"**
 5. **"When I say good morning, open Mail then open Calendar"** (Mac)
 
-Say "Benson" once, then keep talking: it listens until you have not used it for five minutes (1 minute to 1 hour, your choice in Settings), or until you say "sleep".
+Say "Cue" once, then keep talking: it listens until you have not used it for five minutes (1 minute to 1 hour, your choice in Settings), or until you say "sleep".
 
-To talk without saying "Benson", press **Option + Space** (Mac), **Alt + Space** (Windows) or **Ctrl + Shift + Space** (Linux), and again to stop. Prefer typing? Press it twice.
+To talk without saying "Cue", press **Option + Space** (Mac), **Alt + Space** (Windows) or **Ctrl + Shift + Space** (Linux), and again to stop. Prefer typing? Press it twice.
 
 ## How it differs from OpenAI's Skydive
 
-| | Benson | Skydive |
+| | Cue | Skydive |
 |---|---|---|
 | **Cost** | Your own API key. Most tasks cost under a cent | ChatGPT Pro or Business Premium, with a weekly limit |
 | **Runs on** | macOS 14+, Windows 10 and 11, Linux | macOS 26+, Windows |
@@ -103,21 +92,21 @@ Speech is recognized on your computer unless you choose cloud transcription, and
 - **Undo:** say **"undo that"**
 - **End the conversation:** say **"sleep"**
 
-On Linux with Wayland, use the Stop button or `benson --stop`.
+On Linux with Wayland, use the Stop button or `cue --stop`.
 
 ## Install
 
-[Download the latest release](https://github.com/kenveroworks/benson/releases/latest), then:
+[Download the latest release](https://github.com/sskarz/cue/releases/latest) or [build from source](docs/building.md), then:
 
 | | Needs | Do this |
 |---|---|---|
-| **Mac** | Apple Silicon, macOS 14+ | Unzip, drag Benson into Applications and open it |
-| **Windows** | Windows 10 (2004+) or 11 | Unzip and run `Benson.exe`. If SmartScreen appears, click **More info**, then **Run anyway** |
+| **Mac** | Apple Silicon, macOS 14+ | Open `Cue.dmg` and drag **Cue.app** into **Applications** (or build the DMG from source with `./scripts/build_dmg.sh` — set `CUE_SKIP_LLAMA_SERVER=1` to skip `llama.cpp`) |
+| **Windows** | Windows 10 (2004+) or 11 | Unzip and run `Cue.exe`. If SmartScreen appears, click **More info**, then **Run anyway** |
 | **Linux** | Ubuntu 22.04+, Debian 12, Fedora 40+ or similar | Unpack and run `./install.sh`. X11 works fully, Wayland is experimental |
 
-Benson walks you through the rest. You need an API key from [OpenRouter](https://openrouter.ai/settings/keys) (recommended: **DeepSeek V4.1 Flash** is the best model for Benson overall), [Anthropic](https://console.anthropic.com/settings/keys) (Claude Haiku 5.5, the second best) or OpenAI.
+Cue walks you through the rest. You need an API key from [OpenRouter](https://openrouter.ai/settings/keys) (recommended: **DeepSeek V4.1 Flash** is the best model for Cue overall), [Anthropic](https://console.anthropic.com/settings/keys) (Claude Haiku 5.5, the second best) or OpenAI.
 
-On the Mac, setup has a switch for automatic updates. It is on, and you can turn it off there or later in Settings. On Windows and Linux, Benson asks once. New versions then install when you quit or when Benson is idle. Every update has to be signed by us.
+On the Mac, setup has a switch for automatic updates. It is on, and you can turn it off there or later in Settings. On Windows and Linux, Cue asks once. New versions then install when you quit or when Cue is idle. Every update has to be signed by us.
 
 ## Learn more
 
@@ -126,16 +115,14 @@ On the Mac, setup has a switch for automatic updates. It is on, and you can turn
 - [Build from source](docs/building.md), and the [Windows](windows/README.md) and [Linux](linux/README.md) apps
 - Optional local click model: [Swooplet-Omni-2B](https://huggingface.co/kareemgameel/Swooplet-Omni-2B) by [Kareem Gameel](https://github.com/kareem-g)
 
-[Report a bug](https://github.com/kenveroworks/benson/issues/new?template=bug.yml) or [send feedback](https://github.com/kenveroworks/benson/issues/new?template=feedback.yml). Pull requests are welcome too.
+[Report a bug](https://github.com/sskarz/cue/issues/new) or open a pull request.
 
-## Sponsors
+## Credits & Attribution
 
-Thanks to [OpenRouter](https://openrouter.ai) for API credits, [InstaBox](https://instabox.sh) (YC) for cloud machines to test Benson on every platform, and [Revyl](https://revyl.com) for cloud Macs with audio to test Benson's voice.
+Aere Cue is a fork of [Benson by Kenvero Works](https://github.com/kenveroworks/benson), the open-source voice and computer-use assistant this project is built on. Huge thanks to the Kenvero Works team and contributors for creating and open-sourcing the foundation under the MIT License.
 
-## No token
-
-Benson has no token or coin, and won't have one. Any coin using Benson's name isn't ours, and we never claim fees from one. Anything that says otherwise, or claims to fund Benson, isn't us.
+Upstream sponsors: [OpenRouter](https://openrouter.ai) (API credits), [InstaBox](https://instabox.sh) (YC, cloud machines for cross-platform testing), and [Revyl](https://revyl.com) (cloud Macs with audio for voice testing).
 
 ## License
 
-[MIT](LICENSE). Licenses of the models and libraries Benson uses are [listed here](docs/how-it-works.md#licenses).
+[MIT](LICENSE). Licenses of the models and libraries Cue uses are [listed here](docs/how-it-works.md#licenses).

@@ -1,8 +1,9 @@
-// The Benson browser protocol, version 1. See PROTOCOL.md. Pure, so Node tests can import it.
+// The Cue browser protocol, version 1. See PROTOCOL.md. Pure, so Node tests can import it.
 
 export const PROTOCOL_VERSION = 1;
 
-/** Native messaging host name. Benson installs a manifest with this name for each browser. */
+/** Native messaging host name. Cue installs a manifest with this name for each browser.
+ *  Kept as `com.kenveroworks.benson.browser` until the Swift native host target is renamed. */
 export const HOST_NAME = 'com.kenveroworks.benson.browser';
 
 export const METHODS = Object.freeze([

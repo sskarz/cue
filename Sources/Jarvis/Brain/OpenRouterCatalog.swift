@@ -3,7 +3,7 @@ import Foundation
 public enum OpenRouterCatalog {
     public static let baseURL = "https://openrouter.ai/api/v1"
     public static let defaultModel = "anthropic/claude-haiku-5.5"
-    public static let appTitle = "Benson"
+    public static let appTitle = "Cue"
     public static let appReferer = "https://github.com/kenveroworks/benson"
     private static let cacheURL = URL.cachesDirectory.appending(path: "Benson/openrouter-models-v1.json")
     /// DeepSeek V4.1 Flash, 14 December 2026 version. Takes images and calls tools.

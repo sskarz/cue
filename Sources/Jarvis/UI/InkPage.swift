@@ -18,7 +18,9 @@ struct InkColor: Equatable, Sendable {
         return out
     }
 
-    static func main(onDark: Bool) -> InkColor { InkColor(onDark ? 0xFFFFFF : 0x1E2430) }
+    static func main(onDark: Bool) -> InkColor {
+        InkColor(onDark ? CueTheme.Swatches.ink.darkHex : CueTheme.Swatches.ink.lightHex)
+    }
 
     /// The color of a highlighter, which has to shine through.
     static func highlighter(_ name: String?) -> InkColor {
@@ -43,7 +45,7 @@ struct InkColor: Equatable, Sendable {
         case "green", "mint": return pick(0xA9F5C0, 0x178A4C)
         case "orange", "amber": return pick(0xFFD37A, 0xD9780A)
         case "yellow", "gold": return pick(0xFFE680, 0xB58100)
-        case "red", "coral": return pick(0xFF9A94, 0xD63A32)
+        case "red", "coral": return pick(CueTheme.Swatches.accent.darkHex, CueTheme.Swatches.accent.lightHex)
         case "purple", "violet": return pick(0xD3B8FF, 0x7A45D6)
         case "pink", "magenta": return pick(0xFFA9D2, 0xCF3E8C)
         case "white", "black": return main(onDark: onDark)
@@ -211,7 +213,7 @@ struct InkPage {
         var looseWords: [Int] = []
         for i in items.indices {
             let item = items[i], dark = onDark(i), ink = InkColor.named(item.colorHex, onDark: dark), r = rects[i]
-            let main = InkColor.main(onDark: dark), accent = ink ?? InkColor.named("blue", onDark: dark) ?? main
+            let main = InkColor.main(onDark: dark), accent = ink ?? InkColor.named("red", onDark: dark) ?? main
             var pen = InkPen(id: item.id)
             switch item.kind {
             case .box:
@@ -282,7 +284,7 @@ struct InkPage {
                 var pen = InkPen(id: items[i].id, salt: 5)
                 let y = p.y + z.height * 0.5 + 1
                 draw(i, pen.underline(CGPoint(x: p.x - z.width * 0.43, y: y), CGPoint(x: p.x + z.width * 0.45, y: y)), "title line",
-                     ink ?? InkColor.named("blue", onDark: dark) ?? main, dark)
+                     ink ?? InkColor.named("red", onDark: dark) ?? main, dark)
             }
         }
         // A person writes the title first.
@@ -445,8 +447,11 @@ struct InkPageView: View {
             ForEach(page.parts) { InkPartView(part: $0, isEdge: false).transition(.opacity) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // A drawing that is moved slides there.
-        .animation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeInOut(duration: 0.35), value: page.moves)
+        // A drawing that is moved slides there with snappy CueMotion timing.
+        .animation(
+            CueMotion.prefersReduceMotion ? nil : CueMotion.fastStart(duration: CueMotion.Timing.cap),
+            value: page.moves
+        )
     }
 }
 
@@ -514,7 +519,8 @@ private struct InkPartView: View {
         }
         .onAppear {
             guard progress < 1 else { return }
-            withAnimation(.easeInOut(duration: part.duration).delay(part.start)) { progress = 1 }
+            let dur = min(part.duration, CueMotion.Timing.cap)
+            withAnimation(CueMotion.fastStart(duration: dur).delay(part.start)) { progress = 1 }
         }
     }
 }

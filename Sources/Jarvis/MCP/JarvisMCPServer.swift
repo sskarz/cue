@@ -394,7 +394,7 @@ public enum JarvisMCPServer {
                     privacyShieldEnabled: prefs.enabled,
                     outbound: outbound
                 ) {
-                    return textContent("Blocked by Benson SafetyGate: \(risk.reason)", isError: true)
+                    return textContent("Blocked by Cue SafetyGate: \(risk.reason)", isError: true)
                 }
                 if let hit, !hit.title.isEmpty, hit.title.caseInsensitiveCompare(nodeTitle) != .orderedSame {
                     if let hitRisk = SafetyGate.evaluateRisk(
@@ -409,7 +409,7 @@ public enum JarvisMCPServer {
                         privacyShieldEnabled: prefs.enabled,
                         outbound: outbound
                     ) {
-                        return textContent("Blocked by Benson SafetyGate: \(hitRisk.reason)", isError: true)
+                        return textContent("Blocked by Cue SafetyGate: \(hitRisk.reason)", isError: true)
                     }
                 }
                 let res = AccessibilityEngine.shared.press(
@@ -436,7 +436,7 @@ public enum JarvisMCPServer {
                     webTainted: true,
                     privacyShieldEnabled: prefs.enabled
                 ) {
-                    return textContent("Blocked by Benson SafetyGate: \(risk.reason)", isError: true)
+                    return textContent("Blocked by Cue SafetyGate: \(risk.reason)", isError: true)
                 }
                 let cursor = InputInjector.shared.currentMouseLocation()
                 var hitPoint: CGPoint? = nil
@@ -458,7 +458,7 @@ public enum JarvisMCPServer {
                             userExcludedApps: prefs.excludedApps
                         ))
                     if frontBlocked {
-                        return textContent("Blocked by Benson SafetyGate: target app is protected by Privacy Shield", isError: true)
+                        return textContent("Blocked by Cue SafetyGate: target app is protected by Privacy Shield", isError: true)
                     }
                     let windowHint = AccessibilityEngine.shared.focusedWindowHint(for: frontPID)
                     let secureRects = AccessibilityEngine.shared.captureSecureFieldRects(
@@ -502,7 +502,7 @@ public enum JarvisMCPServer {
                         privacyShieldEnabled: prefs.enabled,
                         outbound: dialogContext(at: pt, titles: [ocrHit.label], prefs: prefs)
                     ) {
-                        return textContent("Blocked by Benson SafetyGate: \(ocrRisk.reason)", isError: true)
+                        return textContent("Blocked by Cue SafetyGate: \(ocrRisk.reason)", isError: true)
                     }
                 }
                 return performSafeClick(at: pt, background: bg, clickCount: doubleClick ? 2 : 1, rightButton: rightClick, prefs: prefs)
@@ -545,7 +545,7 @@ public enum JarvisMCPServer {
                 privacyShieldEnabled: prefs.enabled,
                 outbound: dialogContext(forKeys: step, prefs: prefs)
             ) {
-                return textContent("Blocked by Benson SafetyGate: \(risk.reason)", isError: true)
+                return textContent("Blocked by Cue SafetyGate: \(risk.reason)", isError: true)
             }
             _ = InputInjector.shared.takeHeldBackKeys()
             InputInjector.shared.typeText(text)
@@ -570,7 +570,7 @@ public enum JarvisMCPServer {
                 privacyShieldEnabled: prefs.enabled,
                 outbound: dialogContext(forKeys: step, prefs: prefs)
             ) {
-                return textContent("Blocked by Benson SafetyGate: \(risk.reason)", isError: true)
+                return textContent("Blocked by Cue SafetyGate: \(risk.reason)", isError: true)
             }
             _ = InputInjector.shared.takeHeldBackKeys()
             let ok = InputInjector.shared.pressHotkey(keys)
@@ -616,7 +616,7 @@ public enum JarvisMCPServer {
                 webTainted: true,
                 privacyShieldEnabled: prefs.enabled
             ) {
-                return textContent("Blocked by Benson SafetyGate: \(risk.reason)", isError: true)
+                return textContent("Blocked by Cue SafetyGate: \(risk.reason)", isError: true)
             }
             let r = await SystemToolsEngine.shared.openApp(
                 app,
@@ -654,7 +654,7 @@ public enum JarvisMCPServer {
                 privacyShieldEnabled: prefs.enabled,
                 outbound: SafetyOutboundContext(confirmSends: false, guardUnrequestedLinks: false)
             ) {
-                return textContent("Blocked by Benson SafetyGate: \(risk.reason)", isError: true)
+                return textContent("Blocked by Cue SafetyGate: \(risk.reason)", isError: true)
             }
             let bg = (args["background"] as? Bool) ?? prefs.defaultBackground
             let r = await SystemToolsEngine.shared.openURL(
@@ -753,7 +753,7 @@ public enum JarvisMCPServer {
             privacyShieldEnabled: prefs.enabled,
             outbound: dialogContext(at: pt, titles: [hit?.title], prefs: prefs)
         ) {
-            return textContent("Blocked by Benson SafetyGate: \(risk.reason)", isError: true)
+            return textContent("Blocked by Cue SafetyGate: \(risk.reason)", isError: true)
         }
 
         if background && !rightButton && clickCount == 1 {

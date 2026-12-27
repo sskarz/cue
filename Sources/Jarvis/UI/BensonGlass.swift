@@ -1,52 +1,80 @@
 import SwiftUI
 
-/// Central Liquid Glass adoption layer for Benson's floating chrome (status pill, undo chip,
-/// guide pill, confirmation card). The notch command bar is deliberately not glass: it stays
-/// solid black so it blends into the MacBook notch.
+/// Central chrome backdrop layer for Cue's floating surfaces (status pill, undo chip,
+/// guide pill, confirmation card). Replaces Liquid Glass / `.ultraThinMaterial` with
+/// Aere Browser's Scribble aesthetic: raised `card` paper, `1.75 pt` wobbly `ink` outline,
+/// and a hard 50% checkerboard offset shadow.
 ///
-/// Per the HIG ("Materials", "Adopting Liquid Glass"), Liquid Glass is the functional-layer
-/// material for controls and navigation that float above content, and it adapts automatically
-/// to Light/Dark, Reduce Transparency, Increase Contrast, and (macOS 27) the system glass
-/// transparency slider. A painted approximation of glass does none of that, so on macOS 26+
-/// Benson uses the real material, tinted toward its signature near-black so the floating-HUD
-/// identity and the white foreground colors layered on top survive.
-///
-/// That adaptivity is also a hazard: in Light Mode the tinted glass resolves to a pale gray
-/// over white content, and Benson's white text disappears. Every call site therefore goes
-/// through `darkBackdrop(in:)`, which pins the glass to the dark scheme and lays a near-black
-/// scrim over it, so the chrome stays dark over any content in either appearance while the
-/// glass rim and sheen still show through.
-///
-/// On macOS 14–25 (the deployment floor) every glass call site falls back to the legacy
-/// frosted-dark stack, visually unchanged.
+/// Legacy color/scrim constants are preserved so existing callers and contrast tests keep compiling.
 enum BensonGlass {
-    /// Benson's signature near-black chrome color (glass tint on 26+, legacy scrim below).
+    /// Legacy near-black tint (retained for test/caller compatibility).
     static let darkTint = Color(red: 0.07, green: 0.08, blue: 0.11)
 
-    /// Near-black scrim opacity layered over `.ultraThinMaterial` on macOS < 26.
+    /// Legacy scrim opacity (retained for test/caller compatibility).
     static let legacyScrimOpacity: Double = 0.84
 
-    /// Near-black scrim opacity layered over real Liquid Glass on macOS 26+.
-    /// Over pure white this still leaves white text at roughly 8:1 contrast.
+    /// Legacy glass scrim opacity (retained for test/caller compatibility).
     static let glassScrimOpacity: Double = 0.76
 
-    /// Benson's glass recipe: the regular variant (legibility-first; used for surfaces that
-    /// carry text), tinted toward near-black. The clear variant is reserved for components
-    /// floating over media-rich content, which Benson's chrome never is.
+    /// Legacy macOS 26+ glass descriptor (retained for API compatibility).
     @available(macOS 26.0, *)
     static var tintedRegular: Glass {
         .regular.tint(darkTint)
     }
 
-    /// The single macOS 26+ backdrop for Benson's floating chrome: real Liquid Glass in `shape`,
-    /// pinned to the dark color scheme, with a near-black scrim on top so white foreground text
-    /// stays readable in Light Mode over white windows.
+    /// Scribble backdrop helper usable on all supported macOS versions (14+):
+    /// `card` paper fill + `1.75 pt` wobbly `ink` border + hard checkerboard offset shadow.
+    @MainActor
+    static func scribbleBackdrop<S: Shape>(
+        in shape: S,
+        cornerRadius: CGFloat = CueTheme.Metrics.cornerRadius,
+        shadowOffset: CGFloat = CueTheme.Metrics.shadowOffset,
+        seed: UInt64 = CueTheme.seed(for: "chrome.backdrop")
+    ) -> some View {
+        ScribbleBackdropView(
+            shape: shape,
+            cornerRadius: cornerRadius,
+            shadowOffset: shadowOffset,
+            seed: seed
+        )
+    }
+
+    /// Preserved macOS 26+ backdrop entry point — now renders Aere Scribble paper,
+    /// wobbly ink border, and hard checkerboard shadow instead of Liquid Glass.
     @available(macOS 26.0, *)
     @MainActor
     static func darkBackdrop<S: Shape>(in shape: S) -> some View {
-        Color.clear
-            .glassEffect(tintedRegular, in: shape)
-            .overlay(shape.fill(darkTint.opacity(glassScrimOpacity)))
-            .environment(\.colorScheme, .dark)
+        scribbleBackdrop(in: shape)
+    }
+
+    private struct ScribbleBackdropView<S: Shape>: View {
+        let shape: S
+        let cornerRadius: CGFloat
+        let shadowOffset: CGFloat
+        let seed: UInt64
+        @Environment(\.colorScheme) private var colorScheme
+
+        var body: some View {
+            let dark = colorScheme == .dark
+            let cardColor = CueTheme.Swatches.card.color(dark: dark)
+            let inkColor = CueTheme.Swatches.ink.color(dark: dark)
+            let wobbly = CueWobblyRect(
+                cornerRadius: cornerRadius,
+                wobble: CueTheme.Metrics.cardWobble,
+                seed: seed,
+                anchored: true
+            )
+
+            ZStack {
+                CueCheckerShadow(cornerRadius: cornerRadius, offset: shadowOffset, seed: seed)
+                    .padding(.trailing, -shadowOffset)
+                    .padding(.bottom, -shadowOffset)
+                shape.fill(cardColor)
+                wobbly.stroke(
+                    inkColor,
+                    style: StrokeStyle(lineWidth: CueTheme.Metrics.line, lineCap: .round, lineJoin: .round)
+                )
+            }
+        }
     }
 }

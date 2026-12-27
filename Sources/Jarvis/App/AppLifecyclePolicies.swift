@@ -148,7 +148,7 @@ public enum PermissionRepair {
     }
 
     public static let explanation =
-        "macOS ties these permissions to the exact copy of Benson that asked for them. After an update the switch can still look on in System Settings while it no longer applies. Remove Benson from the list (select it and click the minus button), then turn it on again."
+        "macOS ties these permissions to the exact copy of Cue that asked for them. After an update the switch can still look on in System Settings while it no longer applies. Remove Cue from the list (select it and click the minus button), then turn it on again."
 
     /// Arguments for `/usr/bin/tccutil`, which clears this app's old entry so macOS asks afresh.
     /// Returns nil for a bundle identifier that is not a plain reverse-DNS name.
@@ -191,23 +191,23 @@ public enum ThingsToTry {
     }
 
     public static let examples: [Example] = [
-        Example(phrase: "Benson, open YouTube", note: "Instant, handled on your Mac"),
+        Example(phrase: "Cue, open YouTube", note: "Instant, handled on your Mac"),
         Example(phrase: "What is this?", note: "Explains what is under your cursor"),
         Example(phrase: "Summarize this page", note: "Reads the screen and answers in a card"),
         Example(phrase: "Type in the chat: running late", note: "Types as you speak"),
         Example(phrase: "Scroll down... more... up", note: "Keeps going without the wake word"),
         Example(phrase: "Reply to the last email and say thanks", note: "A multi-step task across apps"),
-        Example(phrase: "Undo that", note: "Rewinds Benson's last reversible actions"),
+        Example(phrase: "Undo that", note: "Rewinds Cue's last reversible actions"),
         Example(phrase: "Remember that I use Apple Mail for email", note: "Saved to memory.md on your Mac"),
         Example(phrase: "When I say good morning, open Mail then open Calendar", note: "Creates a voice shortcut")
     ]
 
     /// How to stop Benson, in one line. Shown wherever examples are shown.
-    public static let howToStop = "To stop Benson: press Esc twice, say \"stop\", or click the square on the pill."
+    public static let howToStop = "To stop Cue: press Esc twice, say \"stop\", or click the square on the pill."
 
     /// Short typed examples that rotate in the command bar placeholder.
     public static let commandBarPlaceholders: [String] = [
-        "Ask Benson anything…",
+        "Ask Cue anything…",
         "Try: open YouTube",
         "Try: summarize this page",
         "Try: what is this?",
@@ -216,7 +216,7 @@ public enum ThingsToTry {
     ]
 
     public static func placeholder(forIndex index: Int) -> String {
-        guard !commandBarPlaceholders.isEmpty else { return "Ask Benson anything…" }
+        guard !commandBarPlaceholders.isEmpty else { return "Ask Cue anything…" }
         let count = commandBarPlaceholders.count
         return commandBarPlaceholders[((index % count) + count) % count]
     }

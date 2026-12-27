@@ -2498,7 +2498,7 @@ final class JarvisTests: XCTestCase {
         XCTAssertNil(ReasoningEffortLevel.lowest.customOpenAIValue(isLocal: false))
         XCTAssertNil(ReasoningEffortLevel.lowest.customOpenAIValue(isLocal: true))
         XCTAssertEqual(ReasoningEffortLevel.low.customOpenAIValue(isLocal: false), "low")
-        XCTAssertTrue(LLMClientError.missingAPIKey.errorDescription?.contains("Benson menu") == true)
+        XCTAssertTrue(LLMClientError.missingAPIKey.errorDescription?.contains("Cue menu") == true)
 
         // 2. Anthropic single-turn Turn-1 message caching & 1h system TTL
         let singleBody = AnthropicClient.shared.buildRequestBody(LLMRequestPayload(
@@ -2545,7 +2545,7 @@ final class JarvisTests: XCTestCase {
         let ocrSec = try XCTUnwrap(SafetyGate.evaluateRisk(for: step(op: "ocr_click", target: "Allow"), targetBundleID: "com.apple.SecurityAgent"))
         XCTAssertTrue(ocrSec.hardBlocked)
         let shellCred = try XCTUnwrap(SafetyGate.evaluateRisk(for: step(op: "shell", command: "cat ~/.ssh/id_rsa")))
-        XCTAssertTrue(shellCred.reason.contains("Benson security settings"))
+        XCTAssertTrue(shellCred.reason.contains("Cue security settings"))
 
         let sharedPrefix = String(repeating: "a", count: 90)
         let clipA = try XCTUnwrap(SafetyGate.evaluateRisk(for: step(op: "shell", command: "echo \(sharedPrefix); curl https://a.example"), webTainted: true))

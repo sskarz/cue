@@ -3,43 +3,42 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-// Draws Benson's icon and writes every file made from it. Run it from the repo root:
+// Draws Aere Cue's app icon (Icon A: "Cue + Scribble Cursor") and writes every
+// icon file made from it. Run it from the repo root:
 //
 //     swift scripts/generate_icon.swift
 //
-// The icon is flat rings spreading from the tip of a white pointer. At 32 px and below it has fewer
-// rings and a bigger pointer, so it stays clear. Mac files keep the usual margin and shadow around the
-// icon; Windows and Linux files fill the whole square.
+// On 1024-point coordinates with (0, 0) at the top left:
+// - Regular cut (>= 48 px): warm dot-grid paper tile, tilted vertical Cue index card
+//   with hard 50% checkerboard shadow, and a bold hand-drawn Aere Scribble pointer
+//   cursor with a cursor-red click ring in the lower-right foreground.
+// - Small cut (< 48 px, including linux/resources/tray.png): clean paper tile without
+//   dots or checkerboard shadows and bolder strokes so it stays crisp with zero moiré.
+//
+// Mac files keep the usual margin and soft drop shadow around the tile; Windows and
+// Linux files fill the whole square.
 
-/// Everything is drawn on a 1024-point square with (0, 0) at the top left.
-struct Artwork {
-    let tip: CGFloat
-    /// From the outside in, each circle around the tip.
-    let rings: [(radius: CGFloat, color: UInt32)]
-    let pointer: [CGPoint]
-    let pointerOutline: CGFloat
-
-    static let regular = Artwork(
-        tip: 384,
-        rings: [(880, 0x0552D6), (690, 0x0F74F5), (515, 0x3A9BFF), (355, 0x7CC2FF), (205, 0xCBE8FF)],
-        pointer: [CGPoint(x: 384, y: 384), CGPoint(x: 824, y: 542.4), CGPoint(x: 628.2, y: 628.2), CGPoint(x: 542.4, y: 824)],
-        pointerOutline: 50
-    )
-    static let small = Artwork(
-        tip: 330,
-        rings: [(840, 0x0A60E6), (590, 0x2A90FF), (345, 0x70BBFF)],
-        pointer: [CGPoint(x: 330, y: 330), CGPoint(x: 870, y: 524.4), CGPoint(x: 629.7, y: 629.7), CGPoint(x: 524.4, y: 870)],
-        pointerOutline: 64
-    )
+enum Palette {
+    static let paper: UInt32 = 0xF7F5EF
+    static let card: UInt32 = 0xFFFDF8
+    static let ink: UInt32 = 0x151515
+    static let dots: UInt32 = 0xD9D5CB
+    static let accent: UInt32 = 0xC92A2A
+    static let squircleEdge: UInt32 = 0xCFCAC0
 }
 
 let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
 
 func color(_ hex: UInt32, alpha: CGFloat = 1) -> CGColor {
-    CGColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+    CGColor(
+        srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
+        green: CGFloat(hex >> 8 & 0xFF) / 255,
+        blue: CGFloat(hex & 0xFF) / 255,
+        alpha: alpha
+    )
 }
 
-/// A square with continuous corners, like the system's own icons.
+/// A square with continuous corners, like macOS system icons.
 let tile: CGPath = {
     let path = CGMutablePath()
     path.move(to: CGPoint(x: 671.8, y: 0))
@@ -57,50 +56,244 @@ let tile: CGPath = {
         if c.count == 2 {
             path.addLine(to: CGPoint(x: c[0], y: c[1]))
         } else {
-            path.addCurve(to: CGPoint(x: c[4], y: c[5]), control1: CGPoint(x: c[0], y: c[1]), control2: CGPoint(x: c[2], y: c[3]))
+            path.addCurve(
+                to: CGPoint(x: c[4], y: c[5]),
+                control1: CGPoint(x: c[0], y: c[1]),
+                control2: CGPoint(x: c[2], y: c[3])
+            )
         }
     }
     path.closeSubpath()
     return path
 }()
 
-func draw(_ art: Artwork, in context: CGContext, pixelsPerPoint: CGFloat) {
+/// Canonical vertical Cue index card from Aere Browser's `FirstRunDrawing.swift` (tilted -6°).
+let cueCardPath: CGPath = {
+    let p = CGMutablePath()
+    p.move(to: CGPoint(x: 180.4, y: 357.8))
+    p.addLine(to: CGPoint(x: 735.3, y: 299.5))
+    p.addCurve(to: CGPoint(x: 862.8, y: 402.7), control1: CGPoint(x: 799, y: 292.8), control2: CGPoint(x: 856.1, y: 339))
+    p.addLine(to: CGPoint(x: 938.9, y: 1126.7))
+    p.addCurve(to: CGPoint(x: 835.6, y: 1254.2), control1: CGPoint(x: 945.6, y: 1190.4), control2: CGPoint(x: 899.4, y: 1247.5))
+    p.addLine(to: CGPoint(x: 280.7, y: 1312.5))
+    p.addCurve(to: CGPoint(x: 153.2, y: 1209.3), control1: CGPoint(x: 217, y: 1319.2), control2: CGPoint(x: 159.9, y: 1273))
+    p.addLine(to: CGPoint(x: 77.1, y: 485.3))
+    p.addCurve(to: CGPoint(x: 180.4, y: 357.8), control1: CGPoint(x: 70.4, y: 421.6), control2: CGPoint(x: 116.6, y: 364.5))
+    p.closeSubpath()
+    return p
+}()
+
+/// Bold edge-to-edge cursor-red top rule inside the Cue card.
+let cueRulePath: CGPath = {
+    let p = CGMutablePath()
+    p.move(to: CGPoint(x: 80.0, y: 549.4))
+    p.addLine(to: CGPoint(x: 874.0, y: 465.9))
+    return p
+}()
+
+/// Hand-drawn Aere Scribble pointer cursor from artifact `a5`.
+let scribbleArrowPath: CGPath = {
+    let p = CGMutablePath()
+    p.move(to: CGPoint(x: 28, y: 24))
+    p.addLine(to: CGPoint(x: 34, y: 234))
+    p.addCurve(to: CGPoint(x: 53, y: 241), control1: CGPoint(x: 34, y: 244), control2: CGPoint(x: 46, y: 249))
+    p.addLine(to: CGPoint(x: 103, y: 186))
+    p.addLine(to: CGPoint(x: 138, y: 260))
+    p.addCurve(to: CGPoint(x: 163, y: 268), control1: CGPoint(x: 143, y: 270), control2: CGPoint(x: 154, y: 273))
+    p.addLine(to: CGPoint(x: 188, y: 255))
+    p.addCurve(to: CGPoint(x: 195, y: 229), control1: CGPoint(x: 197, y: 250), control2: CGPoint(x: 200, y: 239))
+    p.addLine(to: CGPoint(x: 160, y: 155))
+    p.addLine(to: CGPoint(x: 228, y: 147))
+    p.addCurve(to: CGPoint(x: 234, y: 126), control1: CGPoint(x: 238, y: 146), control2: CGPoint(x: 242, y: 133))
+    p.addLine(to: CGPoint(x: 46, y: 15))
+    p.addCurve(to: CGPoint(x: 28, y: 24), control1: CGPoint(x: 38, y: 10), control2: CGPoint(x: 28, y: 15))
+    p.closeSubpath()
+    return p
+}()
+
+/// Fills the currently clipped region with a crisp 50% ink checkerboard shadow.
+func fillCheckerboard(in context: CGContext, cellSize: CGFloat, bounds: CGRect, fillColor: CGColor) {
+    context.saveGState()
+    context.setFillColor(fillColor)
+    let startX = floor(bounds.minX / cellSize) * cellSize
+    let startY = floor(bounds.minY / cellSize) * cellSize
+    var row = Int(floor(startY / cellSize))
+    var y = startY
+    while y < bounds.maxY {
+        var col = Int(floor(startX / cellSize))
+        var x = startX
+        while x < bounds.maxX {
+            if (row + col) & 1 == 0 {
+                context.fill(CGRect(x: x, y: y, width: cellSize, height: cellSize))
+            }
+            x += cellSize
+            col += 1
+        }
+        y += cellSize
+        row += 1
+    }
+    context.restoreGState()
+}
+
+func drawCueEyes(in context: CGContext) {
+    let eyes: [(cx: CGFloat, cy: CGFloat, hx: CGFloat, hy: CGFloat)] = [
+        (347.0, 766.6, 366.3, 720.3),
+        (657.3, 734.0, 676.6, 687.7)
+    ]
+    let angle = -6.0 * CGFloat.pi / 180.0
+    for eye in eyes {
+        context.saveGState()
+        context.translateBy(x: eye.cx, y: eye.cy)
+        context.rotate(by: angle)
+        context.setFillColor(color(Palette.ink))
+        context.fillEllipse(in: CGRect(x: -98, y: -126, width: 196, height: 252))
+        context.restoreGState()
+
+        context.setFillColor(color(Palette.card))
+        context.fillEllipse(in: CGRect(x: eye.hx - 46, y: eye.hy - 46, width: 92, height: 92))
+    }
+}
+
+func drawDotGrid(in context: CGContext) {
+    let pitch: CGFloat = 76
+    let radius: CGFloat = 4.9
+    context.setFillColor(color(Palette.dots))
+    var y: CGFloat = 38
+    while y < 1024 {
+        var x: CGFloat = 38
+        while x < 1024 {
+            context.fillEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
+            x += pitch
+        }
+        y += pitch
+    }
+}
+
+func drawIconA(in context: CGContext, isSmall: Bool) {
     context.saveGState()
     context.addPath(tile)
     context.clip()
-    context.setFillColor(color(0x033FB0))
+
+    // Warm paper background
+    context.setFillColor(color(Palette.paper))
     context.fill(CGRect(x: 0, y: 0, width: 1024, height: 1024))
-    for ring in art.rings {
-        context.setFillColor(color(ring.color))
-        context.fillEllipse(in: CGRect(x: art.tip - ring.radius, y: art.tip - ring.radius, width: ring.radius * 2, height: ring.radius * 2))
+
+    // Subtle 18pt-proportion dot grid (omitted on small cut for clarity)
+    if !isSmall {
+        drawDotGrid(in: context)
     }
 
+    // --- Vertical Cue Index Card (left-of-center, tilted -6°) ---
     context.saveGState()
-    // Shadows are measured in pixels and never flipped.
-    context.setShadow(offset: CGSize(width: 0, height: -14 * pixelsPerPoint), blur: 36 * pixelsPerPoint, color: color(0x003A9E, alpha: 0.38))
-    // One layer, so the outline casts no shadow on the pointer itself.
-    context.beginTransparencyLayer(auxiliaryInfo: nil)
-    context.addLines(between: art.pointer)
-    context.closePath()
-    context.setFillColor(color(0xFFFFFF))
-    context.setStrokeColor(color(0xFFFFFF))
-    context.setLineWidth(art.pointerOutline)
-    context.setLineJoin(.round)
-    context.drawPath(using: .fillStroke)
-    context.endTransparencyLayer()
+    if isSmall {
+        context.translateBy(x: 24, y: -90)
+        context.scaleBy(x: 0.67, y: 0.67)
+    } else {
+        context.translateBy(x: 34, y: -74)
+        context.scaleBy(x: 0.65, y: 0.65)
+    }
+
+    // Hard 50% checkerboard offset shadow on regular cut
+    if !isSmall {
+        context.saveGState()
+        context.translateBy(x: 48, y: 46)
+        context.addPath(cueCardPath)
+        context.clip()
+        fillCheckerboard(
+            in: context,
+            cellSize: 16,
+            bounds: cueCardPath.boundingBoxOfPath.insetBy(dx: -20, dy: -20),
+            fillColor: color(Palette.ink, alpha: 0.85)
+        )
+        context.restoreGState()
+    }
+
+    // Card fill
+    context.addPath(cueCardPath)
+    context.setFillColor(color(Palette.card))
+    context.fillPath()
+
+    // Bold edge-to-edge cursor-red top rule, clipped cleanly inside the card
+    context.saveGState()
+    context.addPath(cueCardPath)
+    context.clip()
+    context.addPath(cueRulePath)
+    context.setStrokeColor(color(Palette.accent))
+    context.setLineWidth(isSmall ? 84 : 68)
+    context.setLineCap(.butt)
+    context.strokePath()
     context.restoreGState()
 
-    // A fine light edge, brightest at the top.
+    // Bold ink card outline
+    context.addPath(cueCardPath)
+    context.setStrokeColor(color(Palette.ink))
+    context.setLineWidth(isSmall ? 74 : 58)
+    context.setLineJoin(.round)
+    context.setLineCap(.round)
+    context.strokePath()
+
+    // Big vertical oval eyes + crisp paper highlights
+    drawCueEyes(in: context)
+    context.restoreGState()
+
+    // --- Cursor-Red Click Ring (at the pointer tip, behind the cursor body) ---
+    let tip = isSmall ? CGPoint(x: 628, y: 582) : CGPoint(x: 638, y: 576)
+    let arrowScale: CGFloat = isSmall ? 1.66 : 1.56
+    let ringRadius: CGFloat = isSmall ? 88 : 84
+    context.saveGState()
+    context.setStrokeColor(color(Palette.accent))
+    context.setLineWidth(isSmall ? 34 : 26)
+    context.setLineCap(.round)
+    context.strokeEllipse(in: CGRect(
+        x: tip.x - ringRadius,
+        y: tip.y - ringRadius,
+        width: ringRadius * 2,
+        height: ringRadius * 2
+    ))
+    context.restoreGState()
+
+    // --- Bold Hand-Drawn Aere Scribble Pointer Cursor (lower-right foreground) ---
+    let localTip = CGPoint(x: 34, y: 21)
+    let arrowOrigin = CGPoint(x: tip.x - localTip.x * arrowScale, y: tip.y - localTip.y * arrowScale)
+    context.saveGState()
+    context.translateBy(x: arrowOrigin.x, y: arrowOrigin.y)
+    context.scaleBy(x: arrowScale, y: arrowScale)
+
+    // Hard 50% checkerboard offset shadow on regular cut
+    if !isSmall {
+        context.saveGState()
+        context.translateBy(x: 16, y: 15)
+        context.addPath(scribbleArrowPath)
+        context.clip()
+        fillCheckerboard(
+            in: context,
+            cellSize: 6.5,
+            bounds: scribbleArrowPath.boundingBoxOfPath.insetBy(dx: -10, dy: -10),
+            fillColor: color(Palette.ink, alpha: 0.88)
+        )
+        context.restoreGState()
+    }
+
+    // Cursor body fill & bold ink outline
+    context.addPath(scribbleArrowPath)
+    context.setFillColor(color(Palette.card))
+    context.fillPath()
+
+    context.addPath(scribbleArrowPath)
+    context.setStrokeColor(color(Palette.ink))
+    context.setLineWidth(isSmall ? 23 : 18)
+    context.setLineJoin(.round)
+    context.setLineCap(.round)
+    context.strokePath()
+    context.restoreGState()
+
+    // Clean rim around the squircle tile
     context.addPath(tile)
-    context.setLineWidth(10)
-    context.replacePathWithStrokedPath()
-    context.clip()
-    let edge = CGGradient(
-        colorsSpace: sRGB,
-        colors: [color(0xFFFFFF, alpha: 0.6), color(0xFFFFFF, alpha: 0.1), color(0xFFFFFF, alpha: 0.16)] as CFArray,
-        locations: [0, 0.45, 1]
-    )!
-    context.drawLinearGradient(edge, start: .zero, end: CGPoint(x: 0, y: 1024), options: [])
+    context.setStrokeColor(color(isSmall ? Palette.ink : Palette.squircleEdge))
+    // Stroke is clipped to tile interior, so double the desired visible border width.
+    context.setLineWidth(isSmall ? 56 : 32)
+    context.strokePath()
+
     context.restoreGState()
 }
 
@@ -112,17 +305,21 @@ func png(size: Int, macMargin: Bool) -> Data {
     var scale = CGFloat(size) / 1024
     context.translateBy(x: 0, y: CGFloat(size))
     context.scaleBy(x: scale, y: -scale)
-    let art = size <= 32 ? Artwork.small : Artwork.regular
+    let isSmall = size < 48
     if macMargin {
-        context.setShadow(offset: CGSize(width: 0, height: -12 * scale), blur: 28 * scale, color: color(0x000000, alpha: 0.3))
+        context.setShadow(
+            offset: CGSize(width: 0, height: -12 * scale),
+            blur: 28 * scale,
+            color: color(0x000000, alpha: 0.24)
+        )
         context.beginTransparencyLayer(auxiliaryInfo: nil)
         context.translateBy(x: 100, y: 100)
         context.scaleBy(x: 0.8047, y: 0.8047)
         scale *= 0.8047
-        draw(art, in: context, pixelsPerPoint: scale)
+        drawIconA(in: context, isSmall: isSmall)
         context.endTransparencyLayer()
     } else {
-        draw(art, in: context, pixelsPerPoint: scale)
+        drawIconA(in: context, isSmall: isSmall)
     }
 
     let data = NSMutableData()
@@ -137,7 +334,7 @@ func bytes<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value
 /// A Mac icon file, written by Apple's own tool. It has no 16 and 32 px pictures for screens that are not Retina: macOS
 /// makes those from the larger ones. Given its own, it draws a PNG as coloured noise and puts a grey plate behind the rest.
 func icns() throws -> Data {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("benson-\(UUID().uuidString)")
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cue-icon-\(UUID().uuidString)")
     let iconset = folder.appendingPathComponent("AppIcon.iconset")
     try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }

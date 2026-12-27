@@ -23,8 +23,8 @@ public enum SensitiveSites {
     /// The line Benson says or shows instead of looking at or acting on a hidden site.
     public static func refusal(for match: Match) -> String {
         switch match {
-        case .builtIn: return "Benson doesn't work on bank or password manager sites."
-        case .hiddenByUser: return "Benson doesn't work on sites you hide in Privacy & Safety."
+        case .builtIn: return "Cue doesn't work on bank or password manager sites."
+        case .hiddenByUser: return "Cue doesn't work on sites you hide in Privacy & Safety."
         }
     }
 
@@ -403,7 +403,7 @@ public final class SensitiveSiteGuard: @unchecked Sendable {
         let appState = AppState.shared
         for browser in added {
             let kind = browser.match == .builtIn ? "a bank or password manager site" : "a site you hide"
-            appState.appendLog("Privacy: \(browser.appName) shows \(kind), so Benson leaves that browser alone")
+            appState.appendLog("Privacy: \(browser.appName) shows \(kind), so Cue leaves that browser alone")
         }
         for browser in removed {
             appState.appendLog("Privacy: \(browser.appName) left the hidden site")

@@ -114,7 +114,7 @@ public enum UpdateChecker: Sendable {
         req.httpMethod = "GET"
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         req.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-        req.setValue("Benson", forHTTPHeaderField: "User-Agent")
+        req.setValue("Cue", forHTTPHeaderField: "User-Agent")
 
         guard let (data, response) = try? await session.data(for: req),
               let http = response as? HTTPURLResponse,

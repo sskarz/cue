@@ -1755,7 +1755,7 @@ public final class WakeAndSTTManager {
     /// Whether this Mac has a microphone at all. Tests replace it.
     var hasMicrophone: () -> Bool = { AudioInputDevices.defaultInputDeviceID() != nil }
     private static let noMicrophoneNote =
-        "No microphone is connected. You can still type to Benson, and it starts listening when you connect one."
+        "No microphone is connected. You can still type to Cue, and it starts listening when you connect one."
     /// When Benson itself last rebuilt the audio graph (voice processing on or off).
     private var lastSelfReconfigureAt: CFAbsoluteTime = 0
     /// True once the capture engine has been pinned to a non-default input device.
@@ -1832,7 +1832,7 @@ public final class WakeAndSTTManager {
             }
         }
         let defaults = [
-            "Benson", "Brave", "WhatsApp", "Chrome", "Safari",
+            "Cue", "Brave", "WhatsApp", "Chrome", "Safari",
             "Slack", "Notion", "Figma", "Terminal", "VS Code", "OpenAI", "Anthropic",
             "confirm", "cancel", "abort", "new session", "clear drawings", "type in the chat"
         ]
@@ -1935,10 +1935,10 @@ public final class WakeAndSTTManager {
         AppState.shared.micFailureNote = detail
         guard !hasReportedMicFailure else { return }
         hasReportedMicFailure = true
-        AppState.shared.recordError("Benson can't hear you. \(detail)")
+        AppState.shared.recordError("Cue can't hear you. \(detail)")
         SoundCuePlayer.shared.play(.error)
         AppState.shared.showReply(
-            "Benson can't hear you. \(detail)",
+            "Cue can't hear you. \(detail)",
             autoHideAfter: 10.0,
             speak: false,
             actionLabel: "Retry"
@@ -2637,7 +2637,7 @@ public final class WakeAndSTTManager {
         case .kept:
             state.appendLog("Spoken over: heard next")
         case .ignored(let words):
-            state.appendLog("Spoken over: not for Benson (\(words.split(separator: " ").count) words)")
+            state.appendLog("Spoken over: not for Cue (\(words.split(separator: " ").count) words)")
         }
     }
 
@@ -5359,7 +5359,7 @@ public final class WakeAndSTTManager {
         // reads as conversation with someone else is dropped here, with no cloud key involved.
         if openSession, Self.shouldDropOpenMicCommand(effectiveText, filterEnabled: AppState.shared.useLocalAddresseeFilter, exchangeGoesOn: isExchangeGoingOn) {
             openMicHeardSideTalk()
-            AppState.shared.appendLog("Open mic: ignored side conversation (say \"\(AppState.shared.wakeWord)\" to address Benson)")
+            AppState.shared.appendLog("Open mic: ignored side conversation (say \"\(AppState.shared.wakeWord)\" to address Cue)")
             StageTimingRecorder.shared.discardActiveTurn()
             resetPhaseToSleepingIfIdle()
             return
@@ -5465,7 +5465,7 @@ public final class WakeAndSTTManager {
     }
 
     private func leaveSteeringNote() {
-        AppState.shared.appendLog("Mid-task: ignored speech not addressed to Benson (say \"\(AppState.shared.wakeWord)\" to steer)")
+        AppState.shared.appendLog("Mid-task: ignored speech not addressed to Cue (say \"\(AppState.shared.wakeWord)\" to steer)")
         openMicHeardSideTalk()
         JarvisOrchestrator.shared.voiceHoldHeardNothingForBenson()
     }

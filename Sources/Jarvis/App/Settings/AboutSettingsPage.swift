@@ -20,32 +20,33 @@ struct AboutSettingsPage: View {
     var body: some View {
         SettingsForm(page: .about, showsHeader: false) {
             Section {
-                HStack(spacing: 14) {
-                    Image(nsImage: NSApp.applicationIconImage ?? NSImage())
-                        .resizable()
-                        .frame(width: 56, height: 56)
+                HStack(spacing: 16) {
+                    CueMark(size: 72, pose: .happy)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Benson")
-                            .font(.system(size: 20, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Cue")
+                            .font(CueTheme.titleFont(size: 24))
+                            .foregroundStyle(CueTheme.ink)
+                        CueTitleUnderline(height: 5, seed: CueTheme.seed(for: "about.title.underline"))
+                            .frame(width: 68)
                         Text("Hands-free voice control for your Mac. Local speech, your own API key.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(CueTheme.bodyFont(size: 13))
+                            .foregroundStyle(CueTheme.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Text("Version \(version)")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .font(CueTheme.monoFont(size: 11.5))
+                            .foregroundStyle(CueTheme.inkSecondary)
                             .textSelection(.enabled)
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
                 .accessibilityElement(children: .combine)
                 .settingAnchor(SettingsIndex.version)
             }
 
             Section("Links") {
-                linkRow("Source code", detail: "Benson is open source on GitHub.", url: Self.repositoryURL, entry: SettingsIndex.links)
+                linkRow("Source code", detail: "Cue is open source on GitHub.", url: Self.repositoryURL, entry: SettingsIndex.links)
                 linkRow("Releases", detail: "Release notes and downloads.", url: UpdateChecker.releasesPageURL)
                 linkRow("Report a problem", detail: "Copy diagnostics on the Activity page and paste them into an issue.", url: Self.issuesURL)
             }
@@ -61,7 +62,7 @@ struct AboutSettingsPage: View {
                         creditRow(credit.name, detail: credit.detail, licence: credit.licence)
                     }
                 }
-                SettingsRow(title: "Licence texts", detail: "The full licences ship inside Benson.app.") {
+                SettingsRow(title: "Licence texts", detail: "The full licences ship inside Cue.app.") {
                     Button("Show in Finder") {
                         if let folder = licensesFolder {
                             NSWorkspace.shared.activateFileViewerSelecting([folder])

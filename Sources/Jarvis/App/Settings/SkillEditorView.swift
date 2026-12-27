@@ -148,7 +148,7 @@ struct SkillEditorView: View {
         .fixedSize()
     }
 
-    /// For a step Benson could not repeat, the empty field says why.
+    /// For a step Cue could not repeat, the empty field says why.
     private func prompt(_ step: SkillDraft.Step) -> String {
         guard step.kind == .words, let why = step.saved?.note else { return step.kind.example }
         return "Say what to do here: \(why)"

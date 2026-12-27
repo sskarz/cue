@@ -513,7 +513,7 @@
       "message",
       "please"
     ],
-    "defaultWakeWord" : "benson",
+    "defaultWakeWord" : "cue",
     "dormantLogitBias" : 1.65,
     "fuzzyBlockedWords" : [
       "the",
@@ -656,6 +656,11 @@
         "bainson",
         "bains"
       ],
+      "cue" : [
+        "kew",
+        "queue",
+        "coo"
+      ],
       "jarvis" : [
         "drivers",
         "office",
@@ -706,8 +711,8 @@
       "would"
     ],
     "selectablePhrases" : [
-      "benson",
-      "hey benson"
+      "cue",
+      "hey cue"
     ],
     "titleWords" : [
       "mr",
@@ -754,6 +759,10 @@
         "bensin",
         "bentsen",
         "bentson"
+      ],
+      "cue" : [
+        "cue's",
+        "cue"
       ],
       "hey" : [
         "hey",

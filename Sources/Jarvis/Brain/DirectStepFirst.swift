@@ -63,9 +63,9 @@ public enum DirectStepFirst {
             return !refusedBefore && saysNothing(step) ? "not run yet, and the user was not asked: \(sayWhatItDoes). Then send it again" : nil
         }
         if worksTheScreen(step.script ?? step.command ?? "") {
-            return "not run, and the user was not asked: Benson's own steps do this. \(ways)"
+            return "not run, and the user was not asked: Cue's own steps do this. \(ways)"
         }
         guard !refusedBefore else { return nil }
-        return "not run yet, and the user was not asked: use Benson's own steps if they can do it. \(ways). Send the script again only if none of them can, and \(sayWhatItDoes)"
+        return "not run yet, and the user was not asked: use Cue's own steps if they can do it. \(ways). Send the script again only if none of them can, and \(sayWhatItDoes)"
     }
 }

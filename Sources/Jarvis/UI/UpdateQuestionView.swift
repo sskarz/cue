@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// "Keep Benson up to date", with the switch for it, in setup and in `UpdateQuestionWindowController`.
+/// "Keep Cue up to date", with the switch for it, in setup and in `UpdateQuestionWindowController`.
 struct UpdateQuestionView: View {
     let markSize: CGFloat
     let onAnswer: (Bool) -> Void
@@ -10,59 +10,67 @@ struct UpdateQuestionView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let p = OnboardingPalette(isDark: colorScheme == .dark)
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+        let titleText = UpdateQuestion.text
+        let detailText = UpdateQuestion.detail
+        let switchLabel = UpdateText.switchTitle
+
         VStack(spacing: 0) {
             Spacer(minLength: 0)
 
-            BensonMark(size: markSize, showsPointer: false)
-                .overlay {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: markSize * 0.39, weight: .bold))
-                        .foregroundStyle(.white)
-                }
+            CueMark(size: markSize, pose: .resting)
                 .accessibilityHidden(true)
-                .padding(.bottom, markSize * 0.27)
+                .padding(.bottom, markSize * 0.20)
 
-            Text(UpdateQuestion.text)
-                .font(.system(size: 22, weight: .semibold))
-                .tracking(-0.35)
-                .foregroundStyle(p.textPrimary)
+            VStack(spacing: 4) {
+                Text(titleText)
+                    .font(CueTheme.titleFont(size: 22))
+                    .foregroundStyle(ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                CueTitleUnderline(height: 6, seed: CueTheme.seed(for: "update.title.underline"))
+                    .frame(maxWidth: 210)
+            }
+
+            Text(detailText)
+                .font(CueTheme.bodyFont(size: 13.5))
+                .foregroundStyle(inkSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
 
-            Text(UpdateQuestion.detail)
-                .font(.system(size: 14))
-                .foregroundStyle(p.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 9)
+            Spacer(minLength: 20)
 
-            Spacer(minLength: 24)
+            VStack(spacing: 12) {
+                CueScribbleCard(
+                    cornerRadius: CueTheme.Metrics.cornerRadius,
+                    shadowOffset: CueTheme.Metrics.compactShadowOffset,
+                    lineWidth: CueTheme.Metrics.line,
+                    padding: 12,
+                    seed: CueTheme.seed(for: "update.toggle.card")
+                ) {
+                    Toggle(switchLabel, isOn: $isOn)
+                        .toggleStyle(CueScribbleToggleStyle())
+                        .font(CueTheme.bodyFont(size: 13.5, weight: .semibold))
+                        .foregroundStyle(ink)
+                }
 
-            VStack(spacing: 14) {
-                Toggle(UpdateText.switchTitle, isOn: $isOn)
-                    .toggleStyle(BensonSwitchStyle())
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(p.textPrimary)
-                    .padding(.horizontal, 14)
-                    .frame(height: 46)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(p.surface))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.border))
-                button(UpdateQuestion.goOn, foreground: p.primaryFg, background: p.primaryBg) { onAnswer(isOn) }
+                Button {
+                    onAnswer(isOn)
+                } label: {
+                    Text(UpdateQuestion.goOn)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 22)
+                }
+                .buttonStyle(CueScribbleButtonStyle(
+                    variant: .primary,
+                    seed: CueTheme.seed(for: "update.primary.btn")
+                ))
             }
         }
-    }
-
-    private func button(_ title: String, foreground: Color, background: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(foreground)
-                .frame(maxWidth: .infinity)
-                .frame(height: 41)
-                .background(Capsule().fill(background))
-        }
-        .buttonStyle(.plain)
     }
 }
 
@@ -71,7 +79,7 @@ struct UpdateQuestionView: View {
 @MainActor
 final class UpdateQuestionWindowController: NSObject, NSWindowDelegate {
     static let shared = UpdateQuestionWindowController()
-    static let size = NSSize(width: 432, height: 330)
+    static let size = NSSize(width: 448, height: 356)
 
     private var panel: NSPanel?
 
@@ -86,8 +94,10 @@ final class UpdateQuestionWindowController: NSObject, NSWindowDelegate {
         )
         panel.titlebarAppearsTransparent = true
         panel.titleVisibility = .hidden
-        panel.title = "Benson Updates"
+        panel.title = "Cue Updates"
         panel.isMovableByWindowBackground = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.level = .floating
@@ -119,14 +129,30 @@ private struct UpdateQuestionPanelContent: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let shape = CueWobblyRect(
+            cornerRadius: CueTheme.Metrics.floatingCornerRadius,
+            wobble: CueTheme.Metrics.cardWobble,
+            seed: CueTheme.seed(for: "update.panel.frame"),
+            anchored: true
+        )
+
         ZStack {
-            OnboardingPalette(isDark: colorScheme == .dark).bg.ignoresSafeArea()
-            UpdateQuestionView(markSize: 62, onAnswer: onAnswer)
+            CueDotGridBackground()
+                .clipShape(shape)
+                .overlay(
+                    shape.stroke(
+                        ink,
+                        style: StrokeStyle(lineWidth: CueTheme.Metrics.line, lineCap: .round, lineJoin: .round)
+                    )
+                )
+
+            UpdateQuestionView(markSize: 66, onAnswer: onAnswer)
                 .padding(.horizontal, 26)
-                .padding(.top, 34)
-                .padding(.bottom, 24)
+                .padding(.top, 32)
+                .padding(.bottom, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea()
     }
 }

@@ -219,7 +219,7 @@ public enum OutboundSendPolicy {
     }
 
     /// The step result the model gets when the user answered the question about a message with something else.
-    static let notSentYetNote = "NOT SENT: the message is still typed there. Benson asked the user whether to send it, and LIVE USER STEERING is their answer. If they are happy with it, press Send again. If they want it different, replace the whole text (in a terminal, ctrl+u clears the line), then press Send: Benson asks again."
+    static let notSentYetNote = "NOT SENT: the message is still typed there. Cue asked the user whether to send it, and LIVE USER STEERING is their answer. If they are happy with it, press Send again. If they want it different, replace the whole text (in a terminal, ctrl+u clears the line), then press Send: Cue asks again."
 
     /// False when the answer holds anything back ("wait", "not like that", "before you send it"). Otherwise the model
     /// may take it as a yes ("that's perfect") and send exactly the message that was asked about.

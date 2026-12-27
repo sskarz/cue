@@ -47,7 +47,7 @@ struct ShortcutRow: View {
     }
 }
 
-/// Waits for the keys. No shortcut of Benson's does anything meanwhile.
+/// Waits for the keys. No shortcut of Cue's does anything meanwhile.
 @MainActor
 final class ShortcutRecorder: ObservableObject {
     @Published private(set) var isRecording = false

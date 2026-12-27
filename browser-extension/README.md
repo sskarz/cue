@@ -1,16 +1,16 @@
-# Benson browser extension
+# Aere Cue browser extension
 
-The extension lets the Benson app for Mac use web pages through their real buttons, links and fields.
-Benson reads the page's controls from the page itself instead of guessing pixels in a screenshot, and
+The extension lets the Aere Cue app for Mac use web pages through their real buttons, links and fields.
+Cue reads the page's controls from the page itself instead of guessing pixels in a screenshot, and
 clicks, types, chooses and scrolls through the page, so your mouse pointer never moves. It works in
 Chromium browsers: Chrome, Brave, Edge, Arc and Vivaldi.
 
-Everything stays on your Mac. The extension talks only to the Benson app, through a small helper
-inside Benson.app, and sends nothing anywhere else.
+Everything stays on your Mac. The extension talks only to the Cue app, through a small helper
+inside `Cue.app`, and sends nothing anywhere else.
 
 ## Install
 
-The extension needs the Benson app running on the same Mac.
+The extension needs the Cue app running on the same Mac.
 
 **From the Chrome Web Store** (once it is listed): open the listing in your browser and choose
 *Add to Chrome* (or *Add to Brave*, and so on).
@@ -20,11 +20,11 @@ The extension needs the Benson app running on the same Mac.
 1. Open `chrome://extensions` (Brave: `brave://extensions`, Edge: `edge://extensions`).
 2. Turn on **Developer mode**.
 3. Choose **Load unpacked** and select the `browser-extension/extension` folder of this repository.
-4. The extension shows the id `iaidgpmlahidnbkdeekadogebggpoofd`. Benson only accepts this id and the
+4. The extension shows the id `iaidgpmlahidnbkdeekadogebggpoofd`. Cue only accepts this id and the
    Web Store id, so do not change the `key` in `manifest.json`.
-5. Start Benson (or restart it once). At launch it registers its helper with every Chromium browser
+5. Start Cue (or restart it once). At launch it registers its helper with every Chromium browser
    that has a profile folder. Click the extension's toolbar button: it should say
-   **Connected to Benson**, and Benson's Settings, Permissions, show **Browser extension: Connected**.
+   **Connected to Cue**, and Cue's Settings, Permissions, show **Browser extension: Connected**.
 
 Private (incognito) windows are left alone unless you turn on *Allow in Incognito* for the extension.
 
@@ -32,7 +32,7 @@ Private (incognito) windows are left alone unless you turn on *Allow in Incognit
 
 ```
 extension (service worker + page script)  <- native messaging (stdio) ->  benson-browser-host
-benson-browser-host  <- Unix socket, only your user can open it ->  Benson.app
+benson-browser-host  <- Unix socket, only your user can open it ->  Cue.app
 ```
 
 - `extension/background.js` keeps a native messaging port open to the host and answers Benson's
@@ -58,7 +58,7 @@ use it too. Whenever the extension is not connected, a request fails or times ou
 (a browser page), Benson uses its usual path. A bank or password manager site is not read or acted on
 by either path (see below).
 
-The protocol is in [PROTOCOL.md](PROTOCOL.md).
+> Note: The native messaging host binary (`benson-browser-host`) and manifest name (`com.kenveroworks.benson.browser.json`) keep their legacy upstream names until the Swift `BensonBrowserHost` target is renamed.
 
 ## Sites it does not touch
 

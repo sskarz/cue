@@ -127,11 +127,11 @@ final class ErrorPresentationTests: XCTestCase {
     }
 
     func testVoiceOverPhaseAnnouncements() {
-        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .sleeping, to: .listening), "Benson is listening")
-        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .listening, to: .thinking), "Benson is thinking")
-        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .thinking, to: .acting), "Benson is working")
-        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .acting, to: .sleeping), "Benson is done")
-        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .thinking, to: .error), "Benson hit a problem")
+        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .sleeping, to: .listening), "Cue is listening")
+        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .listening, to: .thinking), "Cue is thinking")
+        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .thinking, to: .acting), "Cue is working")
+        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .acting, to: .sleeping), "Cue is done")
+        XCTAssertEqual(AccessibilityAnnouncer.phaseAnnouncement(from: .thinking, to: .error), "Cue hit a problem")
         // Multi-step tasks alternate between thinking and acting: that must not chatter.
         XCTAssertNil(AccessibilityAnnouncer.phaseAnnouncement(from: .acting, to: .thinking))
         XCTAssertNil(AccessibilityAnnouncer.phaseAnnouncement(from: .acting, to: .acting))
@@ -168,7 +168,7 @@ final class ErrorPresentationTests: XCTestCase {
         XCTAssertEqual(req.httpMethod, "GET")
         XCTAssertEqual(req.url?.absoluteString, "https://openrouter.ai/api/v1/key")
         XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer sk-or-v1-test")
-        XCTAssertEqual(req.value(forHTTPHeaderField: "X-Title"), "Benson")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "X-Title"), "Cue")
         XCTAssertEqual(req.value(forHTTPHeaderField: "HTTP-Referer"), "https://github.com/kenveroworks/benson")
         XCTAssertNil(APIKeyValidator.makeRequest(provider: .openRouter, key: "   "))
 

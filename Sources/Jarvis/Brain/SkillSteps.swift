@@ -179,7 +179,7 @@ public enum SkillStepBuilder {
         case "create_reminder": return .look("it added a reminder with its own time")
         case "schedule", "watch_screen": return .look("it set something to happen later")
         case "create_folder", "move_file": return .look("it moved or made a file")
-        default: return .look("it did something Benson can't repeat by itself")
+        default: return .look("it did something Cue can't repeat by itself")
         }
     }
 

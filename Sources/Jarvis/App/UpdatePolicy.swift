@@ -87,7 +87,7 @@ public enum UpdateInstallPolicy {
 /// The question about automatic updates, asked once: in setup, or the first time someone who already did setup runs a
 /// version that has it. It counts as asked from the moment it is shown, so closing it is a no and it does not come back.
 public enum UpdateQuestion {
-    public static let text = "Keep Benson up to date"
+    public static let text = "Keep Cue up to date"
     public static let detail = "Updates are signed and install when you're not using it."
     /// The switch is on already. It counts only once they go on with it.
     public static let goOn = "Continue"
@@ -155,24 +155,24 @@ public enum UpdateHistory {
     /// then, or it would restart over and over.
     public static func alreadyFailed(_ version: String, tried: String?) -> Bool { version == tried }
 
-    public static func message(version: String) -> String { "Benson is now on \(version)." }
+    public static func message(version: String) -> String { "Cue is now on \(version)." }
 }
 
 /// The wording of the Updates section.
 public enum UpdateText {
     public static let switchTitle = "Update automatically"
-    public static let switchDetail = "Downloads new releases from GitHub and installs them when you're not using Benson, or when you quit. Never while it is listening or working."
+    public static let switchDetail = "Downloads new releases from GitHub and installs them when you're not using Cue, or when you quit. Never while it is listening or working."
     public static let restart = "Restart to update"
 
     /// - Parameter updatedTo: the version this copy was just updated to, until it is started again.
     public static func statusTitle(_ status: UpdateStatus, automatic: Bool, updatedTo: String? = nil) -> String {
         guard automatic else { return "Update check" }
         switch status {
-        case .downloading(let version): return "Downloading Benson \(version)\u{2026}"
-        case .ready(let version): return "Benson \(version) is ready to install"
-        case .installing(let version): return "Restarting for Benson \(version)\u{2026}"
+        case .downloading(let version): return "Downloading Cue \(version)\u{2026}"
+        case .ready(let version): return "Cue \(version) is ready to install"
+        case .installing(let version): return "Restarting for Cue \(version)\u{2026}"
         case .refused: return "Update refused"
-        case .idle: return updatedTo.map { "Updated to Benson \($0)" } ?? "Update check"
+        case .idle: return updatedTo.map { "Updated to Cue \($0)" } ?? "Update check"
         case .manual: return "Update check"
         }
     }
@@ -184,16 +184,16 @@ public enum UpdateText {
         _ status: UpdateStatus, automatic: Bool, current: String = "", hasReminders: Bool = false
     ) -> String {
         let have = current.isEmpty ? "" : "You have \(current). "
-        guard automatic else { return "Benson looks for a newer release every hour and tells you here. It installs nothing." }
+        guard automatic else { return "Cue looks for a newer release every hour and tells you here. It installs nothing." }
         switch status {
-        case .downloading: return "\(have)You can keep using Benson."
+        case .downloading: return "\(have)You can keep using Cue."
         case .ready where hasReminders:
             return "\(have)Restarting now ends the reminders and timers you set. It installs by itself once they are done."
-        case .ready: return "\(have)It also installs by itself when you're not using Benson, or when you quit."
-        case .installing: return "Benson will be back in a few seconds."
-        case .refused: return "The last update did not pass its signature check, so Benson did not install it."
-        case .manual: return "This copy of Benson cannot update itself. New releases are shown here with a link."
-        case .idle: return "Benson looks for a newer release every hour."
+        case .ready: return "\(have)It also installs by itself when you're not using Cue, or when you quit."
+        case .installing: return "Cue will be back in a few seconds."
+        case .refused: return "The last update did not pass its signature check, so Cue did not install it."
+        case .manual: return "This copy of Cue cannot update itself. New releases are shown here with a link."
+        case .idle: return "Cue looks for a newer release every hour."
         }
     }
 }

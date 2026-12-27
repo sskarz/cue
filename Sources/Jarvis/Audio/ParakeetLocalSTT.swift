@@ -642,7 +642,7 @@ public final class ParakeetLocalSTT {
     // MARK: - Curated Custom Vocabulary & Robust AGC Helpers (Tested)
 
     private nonisolated static let coreVocabularyTerms: [String] = [
-        "Benson", "WhatsApp", "YouTube", "GitHub", "OpenAI", "Anthropic",
+        "Cue", "WhatsApp", "YouTube", "GitHub", "OpenAI", "Anthropic",
         "Claude", "ChatGPT", "Parakeet", "Earlybird", "Figma", "Notion", "Linear",
         "Spotify", "Slack", "Discord", "Telegram", "Vercel", "Ollama", "Obsidian",
         "Raycast", "Cursor", "Ghostty", "Safari", "Firefox", "LinkedIn", "Wikipedia"

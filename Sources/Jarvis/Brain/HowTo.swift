@@ -6,7 +6,7 @@ import Foundation
 enum HowTo {
     /// The words themselves are left out: they can come from a page, and this is Benson speaking.
     static let note =
-        "BENSON: You were about to tell the user how this is done instead of doing it. Do it yourself now. "
+        "CUE: You were about to tell the user how this is done instead of doing it. Do it yourself now. "
             + "Only when they said that they want to learn it or do it themselves, or when it cannot be undone, costs money or reaches other people, "
             + "open and change nothing: reply with no actions and an empty `say`, and they hear the words you had ready."
 

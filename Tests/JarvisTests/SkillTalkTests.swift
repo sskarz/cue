@@ -283,7 +283,7 @@ final class SkillTalkTests: XCTestCase {
         XCTAssertEqual(no, "OK, no new skill.")
         XCTAssertFalse(skills.isTalking)
         let taken = await say("make a skill called open mail")
-        XCTAssertEqual(taken, "\u{201C}open mail\u{201D} already does something in Benson. What else should I call it?")
+        XCTAssertEqual(taken, "\u{201C}open mail\u{201D} already does something in Cue. What else should I call it?")
         XCTAssertTrue(skills.isBeingAnswered)
         store.saveSkill(name: "inbox", steps: [SemanticStep(op: "open_app", target: "Mail")])
         skills.stopTalking()

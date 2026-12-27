@@ -32,7 +32,7 @@ public final class LiveCaptionState: ObservableObject {
     }
 }
 
-/// Display state of Benson's single unified top floating bar.
+/// Display state of Cue's single unified top floating bar.
 public enum UnifiedBarDisplayMode: Equatable, Sendable {
     case hidden
     case ready(isOpenMic: Bool)
@@ -73,7 +73,7 @@ private final class UnifiedBarState: ObservableObject {
     @Published var isTyping: Bool = false
     @Published var isSteeringMode: Bool = false
     @Published var inputText: String = ""
-    @Published var placeholder: String = "Ask Benson anything…"
+    @Published var placeholder: String = "Ask Cue anything…"
     @Published var focusTrigger: Int = 0
     @Published var hotkeyHint: String = "⌥ Space"
     @Published var hotkeySpokenName: String? = "Option + Space"
@@ -103,11 +103,12 @@ private final class UnifiedBarState: ObservableObject {
     }
 }
 
-/// Unified pure-black top morphing command & status bar:
-/// - Ready / Open-Mic: compact always-available input prompt ("Ask Benson…") + live voice indicator
-///   inside the bar (Benson's mark: still when asleep, its rings follow the voice when open-mic is active)
+/// Unified Scribble top morphing command & status bar:
+/// - Ready / Open-Mic: compact always-available input prompt ("Ask Cue…") + live vertical CueMark
+///   inside the bar (awake & friendly at rest, sleeping `z z` when paused/off, perks up on hover,
+///   acoustic ink ribbons when listening)
 /// - Typing / Steering: expands smoothly in place to accept typed commands or live mid-task steering
-/// - Working: morphs in place into Benson's mark (it moves with the state) + fixed-vocabulary status
+/// - Working: morphs in place into vertical CueMark (poses react dynamically) + fixed-vocabulary status
 ///   verb ("Listening", "Thinking", "Opening YouTube", "Clicking", "Paused") + Stop / Resume / Dismiss
 /// - Guide Mode, Undo chip, SafetyGate Confirm popover, and Background Browser Mini-PiP all share the same surface
 /// - Live Stealth on Screen Share (`sharingType = .none` while typing or when Stealth is enabled)
@@ -119,7 +120,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
     private static let maxHistoryCount = 30
     /// Width of the bar while resting or working, away from the notch (wider only for a notch over 220 pt).
     public nonisolated static let compactBarWidth: CGFloat = 264
-    /// What Benson says hangs from the bar and is always this wide, as text needs the room. The bar itself has the notch's
+    /// What Cue says hangs from the bar and is always this wide, as text needs the room. The bar itself has the notch's
     /// width under the notch, and never changes it for a reply.
     private static let compactPanelWidth: CGFloat = 420
     private static let confirmPanelWidth: CGFloat = 468
@@ -137,11 +138,13 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
     nonisolated static let backgroundTabCardWidth: CGFloat = 192
     nonisolated static let pausedRowWidth: CGFloat = 344
     /// How long the pointer rests on the small bar before it opens up.
-    private static let hoverDwellNanos: UInt64 = 150_000_000
-    /// How long the full bar stays open after the pointer leaves or Benson finishes.
-    private static let collapseDelayNanos: UInt64 = 700_000_000
-    /// Long enough for the bar's spring to settle before its window shrinks to fit.
-    private static let panelShrinkDelay: TimeInterval = 0.36
+    private static let hoverDwellNanos: UInt64 = 80_000_000
+    /// How long the full bar stays open after the pointer leaves or Cue finishes.
+    private static let collapseDelayNanos: UInt64 = 350_000_000
+    /// Long enough for CueMotion's morph animation (≤ 0.25 s) to settle before its window shrinks to fit.
+    private static let panelShrinkDelay: TimeInterval = 0.26
+    /// Smooth retract/hide duration matching Aere Browser's exit curve (≤ 0.15 s).
+    private static let exitAnimationDuration: Double = 0.14
 
     /// Where everything in the bar's window went on the last sync, in AppKit screen coordinates.
     private struct BarLayout {
@@ -239,7 +242,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
             let clean = errorLabel.trimmingCharacters(in: .whitespacesAndNewlines)
             return clean.isEmpty ? "Error" : String(clean.prefix(24))
         }
-        // The user is speaking mid-task: Benson waits for them, calmly.
+        // The user is speaking mid-task: Cue waits for them, calmly.
         if isHoldingForVoice && (phase == .thinking || phase == .acting) {
             return voiceHoldLabel
         }
@@ -252,7 +255,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
             let live = liveStatusText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard allowedActingLabels.contains(live) else { return "Working" }
             // Verb plus a known app or site ("Opening YouTube"). The target only ever comes from
-            // Benson's own table of apps and sites, never from the transcript or the screen.
+            // Cue's own table of apps and sites, never from the transcript or the screen.
             // "Loaded morning setup" carries the name the user gave that skill.
             if live == "Opening" || live == "Loaded", let target = sanitizedPillTarget(liveStatusTarget) {
                 return "\(live) \(target)"
@@ -574,7 +577,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
             controller.sync(appState: appState)
         }
 
-        // The menu bar panel drops from Benson's icon on the right of the menu bar. While it is
+        // The menu bar panel drops from Cue's icon on the right of the menu bar. While it is
         // open the bar stays out of its way.
         observe(NotificationCenter.default, NSPopover.willShowNotification) { controller in
             controller.isPopoverOpen = true
@@ -1178,7 +1181,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
             installMouseUpMonitor()
             return
         }
-        // Benson's own synthetic drags never move the bar.
+        // Cue's own synthetic drags never move the bar.
         guard !session.isSynthetic else { return }
         let dx = mouse.x - session.startMouse.x
         let dy = mouse.y - session.startMouse.y
@@ -1292,6 +1295,12 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Cancels a pending hover dwell if the pointer leaves the small bar before it opens.
+    fileprivate func pointerExitedBar() {
+        hoverDwellTask?.cancel()
+        hoverDwellTask = nil
+    }
+
     private func beginPointerHover() {
         isPointerOverBar = true
         collapseHoldTask?.cancel()
@@ -1324,7 +1333,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         isPointerOverBar = false
     }
 
-    /// Keeps the full bar open a moment after the pointer leaves or Benson finishes.
+    /// Keeps the full bar open a moment after the pointer leaves or Cue finishes.
     private func startCollapseHold() {
         collapseHoldTask?.cancel()
         collapseHoldTask = Task { @MainActor [weak self] in
@@ -1348,7 +1357,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         let sameAnchor = abs(current.midX - desired.midX) < 1
             && (anchoredAtTop ? abs(current.maxY - desired.maxY) < 1 : abs(current.minY - desired.minY) < 1)
         let containsDesired = current.insetBy(dx: -0.5, dy: -0.5).contains(desired)
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let reduceMotion = CueMotion.prefersReduceMotion
         if panel.isVisible, sameAnchor, !reduceMotion, !(pointer?.isMoving ?? false) {
             let grown = current.union(desired)
             if containsDesired || grown != desired {
@@ -1408,15 +1417,14 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
                     self.hideDebounceTask = nil
                     return
                 }
-                let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                let reduceMotion = CueMotion.prefersReduceMotion
                 self.barState.isPresented = false
-                if !reduceMotion {
-                    try? await Task.sleep(nanoseconds: 160_000_000)
-                    guard !Task.isCancelled, self.visibilityToken == token else { return }
-                    guard !self.isActiveState(appState: appState) || self.isSyntheticBackedOff else {
-                        self.hideDebounceTask = nil
-                        return
-                    }
+                let hideWait = reduceMotion ? CueMotion.Timing.reduceMotionFade : (Self.exitAnimationDuration + 0.01)
+                try? await Task.sleep(nanoseconds: UInt64(hideWait * 1_000_000_000))
+                guard !Task.isCancelled, self.visibilityToken == token else { return }
+                guard !self.isActiveState(appState: appState) || self.isSyntheticBackedOff else {
+                    self.hideDebounceTask = nil
+                    return
                 }
                 self.hideDebounceTask = nil
                 self.barState.isVisible = false
@@ -1429,11 +1437,13 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         }
 
         visibilityToken &+= 1
-        let token = visibilityToken
         hideDebounceTask?.cancel()
         hideDebounceTask = nil
-        presentTask?.cancel()
-        presentTask = nil
+        let hasPendingInitialPresent = presentTask != nil && panel?.isVisible == true && !barState.isPresented
+        if !hasPendingInitialPresent {
+            presentTask?.cancel()
+            presentTask = nil
+        }
 
         guard var placement = resolvePlacement(appState: appState, adoptPinned: true) else {
             syncConfirmationCardAccessibility(appState: appState)
@@ -1442,7 +1452,7 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
 
         let mode = currentDisplayMode(appState: appState)
         let isDragging = pointer?.isMoving == true
-        // Benson finishing (or a reply closing) keeps the full bar open a moment before it shrinks.
+        // Cue finishing (or a reply closing) keeps the full bar open a moment before it shrinks.
         var formInputsBase = TopBarFormPolicy.Inputs(
             mode: mode,
             isDragging: isDragging,
@@ -1612,6 +1622,29 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         }
         hoverZone = hoverZone.insetBy(dx: -6, dy: -6)
 
+        layout = BarLayout(
+            screen: screen,
+            restFrame: rest,
+            panelFrame: frame,
+            barRect: barRect,
+            cardRect: cardRect,
+            opensAbove: opensAbove,
+            form: form,
+            hoverZone: hoverZone
+        )
+
+        let existing = ensurePanelCreated(appState: appState, initialFrame: frame)
+        existing.sharingType = (appState.stealthOnScreenShare || barState.isTyping) ? .none : .readOnly
+
+        // Grow the transparent window BEFORE publishing the expanded `barState` so `NSHostingView`
+        // already has its target bounds and SwiftUI animates cleanly without a window-resize snap.
+        let anchoredAtTop = notchLayout || !opensAbove
+        let isGrowingVisiblePanel = existing.isVisible && !existing.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame)
+        if isGrowingVisiblePanel {
+            applyPanelFrame(frame, to: existing, anchoredAtTop: anchoredAtTop)
+            existing.contentView?.layoutSubtreeIfNeeded()
+        }
+
         // Publish the layout to the view.
         let roundedLeft = leftRoom.rounded()
         let roundedRight = rightRoom.rounded()
@@ -1628,32 +1661,20 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
         let atTopCenter = appState.topBarPositions.isTopCenterEverywhere
         if barState.isAtTopCenter != atTopCenter { barState.isAtTopCenter = atTopCenter }
 
-        layout = BarLayout(
-            screen: screen,
-            restFrame: rest,
-            panelFrame: frame,
-            barRect: barRect,
-            cardRect: cardRect,
-            opensAbove: opensAbove,
-            form: form,
-            hoverZone: hoverZone
-        )
-
-        let existing = ensurePanelCreated(appState: appState, initialFrame: frame)
-        existing.sharingType = (appState.stealthOnScreenShare || barState.isTyping) ? .none : .readOnly
         if !barState.isVisible {
             barState.isVisible = true
         }
         if existing.isVisible {
-            applyPanelFrame(frame, to: existing, anchoredAtTop: notchLayout || !opensAbove)
+            if !isGrowingVisiblePanel {
+                applyPanelFrame(frame, to: existing, anchoredAtTop: anchoredAtTop)
+            }
         } else {
             cancelPanelShrink()
             if existing.frame != frame { existing.setFrame(frame, display: true) }
         }
 
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if !existing.isVisible && !isTemporarilyDodged {
-            if reduceMotion {
+            if isRenderingSnapshot {
                 barState.isPresented = true
                 existing.orderFrontRegardless()
             } else {
@@ -1665,12 +1686,12 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
                 existing.orderFrontRegardless()
                 presentTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(nanoseconds: 16_000_000)
-                    guard !Task.isCancelled, let self, self.visibilityToken == token, self.barState.isVisible else { return }
+                    guard !Task.isCancelled, let self, self.barState.isVisible else { return }
                     self.presentTask = nil
                     self.barState.isPresented = true
                 }
             }
-        } else if !barState.isPresented {
+        } else if !barState.isPresented && !hasPendingInitialPresent {
             barState.isPresented = true
         }
         syncConfirmationCardAccessibility(appState: appState)
@@ -1707,7 +1728,6 @@ public final class StatusPillController: NSObject, NSWindowDelegate {
             defer: false
         )
         p.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-        p.appearance = NSAppearance(named: .darkAqua)
         p.sharingType = appState.stealthOnScreenShare ? .none : .readOnly
         p.backgroundColor = .clear
         p.isOpaque = false
@@ -1762,23 +1782,27 @@ private struct LiveCaptionInlineView: View {
     let fallbackWeight: Font.Weight
 
     @ObservedObject private var caption = LiveCaptionState.shared
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let inkColor = CueTheme.Swatches.ink.color(dark: dark)
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
         if caption.hasText {
             HStack(spacing: 0) {
                 if !caption.confirmedText.isEmpty {
                     Text(caption.confirmedText)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.92))
+                        .font(CueTheme.bodyFont(size: 12, weight: .medium))
+                        .foregroundStyle(inkColor)
                 }
                 if !caption.confirmedText.isEmpty && !caption.uncertainText.isEmpty {
                     Text(" ")
-                        .font(.system(size: 12, weight: .regular))
+                        .font(CueTheme.bodyFont(size: 12, weight: .regular))
                 }
                 if !caption.uncertainText.isEmpty {
                     Text(caption.uncertainText)
-                        .font(.system(size: 12, weight: .regular))
-                        .foregroundStyle(Color.white.opacity(0.46))
+                        .font(CueTheme.bodyFont(size: 12, weight: .regular))
+                        .foregroundStyle(inkSecondary)
                 }
             }
             .lineLimit(1)
@@ -1786,7 +1810,7 @@ private struct LiveCaptionInlineView: View {
             .accessibilityLabel("Hearing: \(caption.confirmedText) \(caption.uncertainText)")
         } else {
             Text(fallbackText)
-                .font(.system(size: 12.5, weight: fallbackWeight))
+                .font(CueTheme.bodyFont(size: 12.5, weight: fallbackWeight))
                 .foregroundStyle(fallbackColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -1794,10 +1818,11 @@ private struct LiveCaptionInlineView: View {
     }
 }
 
-// MARK: - Voice Button (Benson's Mark Inside the Ready / Open-Mic Bar)
+// MARK: - Voice Button (Vertical CueMark Inside the Ready / Open-Mic Bar)
 
-/// Benson's mark as the button that starts or stops listening. Its rings follow the voice while the
-/// microphone is open, and it dims while the microphone is off.
+/// Vertical Cue mascot as the button that starts or stops listening: awake & friendly (`.resting`)
+/// when ready, sleeps (`z z`) when listening is off/paused, perks up (`.confirming`) on hover,
+/// and shows reactive acoustic ink ribbons while listening.
 private struct UnifiedVoiceIndicatorButton: View {
     let isOpenMic: Bool
     let isListeningEnabled: Bool
@@ -1807,33 +1832,41 @@ private struct UnifiedVoiceIndicatorButton: View {
     let onTap: () -> Void
 
     @State private var isHovered: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var envReduceMotion
 
     var body: some View {
-        let micAvailable = isListeningEnabled && !isPausedForLock && !isMuted
+        let dark = colorScheme == .dark
+        let reduced = envReduceMotion || CueMotion.prefersReduceMotion
+        let isDormant = !isListeningEnabled || isPausedForLock
+        let micAvailable = !isDormant && !isMuted
+        let pose: CueMascotPose = isOpenMic && isBarVisible
+            ? .listening
+            : (isHovered ? .confirming : (isDormant ? .sleeping : .resting))
         Button(action: onTap) {
             if isMuted {
                 Image(systemName: "mic.slash.fill")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(isHovered ? 1 : 0.85))
+                    .foregroundStyle(CueTheme.Swatches.accent.color(dark: dark).opacity(isHovered ? 1 : 0.85))
                     .frame(width: UnifiedTopBarView.markSize, height: UnifiedTopBarView.markSize)
                     .contentShape(Rectangle())
             } else {
-                BensonMark(
+                CueMark(
                     size: UnifiedTopBarView.markSize,
-                    palette: isOpenMic || micAvailable ? .blue : .softBlue,
-                    motion: isOpenMic && isBarVisible ? .voice : .still,
-                    strength: isOpenMic || isHovered ? 1 : 0.92
+                    pose: pose,
+                    strength: isOpenMic || isHovered ? 1 : (micAvailable ? 0.96 : 0.55)
                 )
                 .contentShape(Rectangle())
             }
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
+        .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced), value: isHovered)
         .help(
             isOpenMic
                 ? "Listening for follow-ups. Click to sleep."
                 : (isMuted ? "The microphone is muted. Click to turn it on."
-                    : micAvailable ? "Click to speak to Benson" : "Microphone listening is off. Click to enable.")
+                    : micAvailable ? "Click to speak to Cue" : "Microphone listening is off. Click to enable.")
         )
         .accessibilityLabel(
             isOpenMic
@@ -1883,6 +1916,93 @@ private struct DrainingHairlineBar: View {
     }
 }
 
+// MARK: - Animatable Anchored Wobbly Pill Shape
+
+/// Single unified `Shape` for the Dynamic Island / Notch morphing pill so SwiftUI smoothly
+/// interpolates `topCornerRadius` (`0` in `.notch` ↔ `14` in `.full`), `bottomCornerRadius`,
+/// and `wobble` (`0` flush in `.notch` ↔ `cardWobble` in `.compact`/`.full`) without ever
+/// breaking structural view identity or letting the hand-drawn border jitter during resize.
+private struct AnimatableNotchWobblyShape: Shape {
+    var topCornerRadius: CGFloat
+    var bottomCornerRadius: CGFloat
+    var wobble: CGFloat
+    let seed: UInt64
+
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
+        get {
+            AnimatablePair(AnimatablePair(topCornerRadius, bottomCornerRadius), wobble)
+        }
+        set {
+            topCornerRadius = newValue.first.first
+            bottomCornerRadius = newValue.first.second
+            wobble = newValue.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard rect.width > 1, rect.height > 1 else {
+            return Path(rect)
+        }
+        let maxR = min(rect.width, rect.height) / 2
+        let tr = max(0, min(topCornerRadius, maxR))
+        let br = max(0, min(bottomCornerRadius, maxR))
+
+        let path = CGMutablePath()
+        let topL = CGPoint(x: rect.minX + tr, y: rect.minY)
+        let topR = CGPoint(x: rect.maxX - tr, y: rect.minY)
+        let rightT = CGPoint(x: rect.maxX, y: rect.minY + tr)
+        let rightB = CGPoint(x: rect.maxX, y: rect.maxY - br)
+        let botR = CGPoint(x: rect.maxX - br, y: rect.maxY)
+        let botL = CGPoint(x: rect.minX + br, y: rect.maxY)
+        let leftB = CGPoint(x: rect.minX, y: rect.maxY - br)
+        let leftT = CGPoint(x: rect.minX, y: rect.minY + tr)
+
+        func addEdge(_ from: CGPoint, _ to: CGPoint, edgeSeed: UInt64) {
+            let dx = to.x - from.x
+            let dy = to.y - from.y
+            let length = hypot(dx, dy)
+            guard length > 0.5, wobble > 0.001 else {
+                path.addLine(to: to)
+                return
+            }
+            let nx = -dy / length
+            let ny = dx / length
+            let count = max(2, Int((length / 16).rounded(.up)))
+            for i in 1...count {
+                let t = CGFloat(i) / CGFloat(count)
+                // Distance-anchored noise (`anchored: true`): stays rock-solid while width/height animates.
+                let dist = t * length
+                let taper = sin(t * .pi)
+                let off = CueScribblePen.noise(dist / 22, seed: edgeSeed) * wobble * taper
+                path.addLine(to: CGPoint(
+                    x: from.x + dx * t + nx * off,
+                    y: from.y + dy * t + ny * off
+                ))
+            }
+        }
+
+        path.move(to: topL)
+        addEdge(topL, topR, edgeSeed: seed &+ 1)
+        if tr > 0.01 {
+            path.addQuadCurve(to: rightT, control: CGPoint(x: rect.maxX, y: rect.minY))
+        }
+        addEdge(rightT, rightB, edgeSeed: seed &+ 2)
+        if br > 0.01 {
+            path.addQuadCurve(to: botR, control: CGPoint(x: rect.maxX, y: rect.maxY))
+        }
+        addEdge(botR, botL, edgeSeed: seed &+ 3)
+        if br > 0.01 {
+            path.addQuadCurve(to: leftB, control: CGPoint(x: rect.minX, y: rect.maxY))
+        }
+        addEdge(leftB, leftT, edgeSeed: seed &+ 4)
+        if tr > 0.01 {
+            path.addQuadCurve(to: topL, control: CGPoint(x: rect.minX, y: rect.minY))
+        }
+        path.closeSubpath()
+        return Path(path)
+    }
+}
+
 // MARK: - Unified Top Morphing Bar View
 
 private struct UnifiedTopBarView: View {
@@ -1891,10 +2011,24 @@ private struct UnifiedTopBarView: View {
     @ObservedObject var guideController: GuideModeController
 
     @FocusState private var isFieldFocused: Bool
+    @State private var isShellHovered: Bool = false
     @State private var isHoveringReady: Bool = false
     @State private var isHoveringStop: Bool = false
     @State private var confirmArmedAt: Date? = nil
     @State private var confirmReady: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var envReduceMotion
+
+    private var isDark: Bool { colorScheme == .dark }
+    private var reducedMotion: Bool { envReduceMotion || CueMotion.prefersReduceMotion }
+    private var cardColor: Color { CueTheme.Swatches.card.color(dark: isDark) }
+    private var paperColor: Color { CueTheme.Swatches.paper.color(dark: isDark) }
+    private var inkColor: Color { CueTheme.Swatches.ink.color(dark: isDark) }
+    private var inkSecondary: Color { CueTheme.Swatches.inkSecondary.color(dark: isDark) }
+    private var inkFaint: Color { CueTheme.Swatches.inkFaint.color(dark: isDark) }
+    private var accentColor: Color { CueTheme.Swatches.accent.color(dark: isDark) }
+    private var warningColor: Color { CueTheme.Swatches.warningText.color(dark: isDark) }
+    private var onInkColor: Color { CueTheme.Swatches.onInk.color(dark: isDark) }
 
     private var displayMode: UnifiedBarDisplayMode {
         StatusPillController.resolvedUnifiedBarMode(
@@ -1943,7 +2077,7 @@ private struct UnifiedTopBarView: View {
             return "Heard: \"\(heard)\""
         }
         if appState.phase == .thinking || appState.phase == .acting {
-            return "Click to steer Benson. Drag to move the bar."
+            return "Click to steer Cue. Drag to move the bar."
         }
         return "Drag to move the bar anywhere. Right-click to move it back."
     }
@@ -1952,28 +2086,16 @@ private struct UnifiedTopBarView: View {
         switch barState.form {
         case .notch: return TopBarFormPolicy.notchCornerRadius
         case .compact: return TopBarFormPolicy.compactSize.height / 2
-        case .full: return barState.isTyping ? NotchBarLayout.cornerRadius : 19
+        case .full: return CueTheme.Metrics.floatingCornerRadius
         }
     }
 
-    /// The bar's outline in every form. Tucked into the notch its top corners are square, so it
-    /// meets the top of the screen like the notch does; elsewhere it is a rounded pill. The radii
-    /// animate, so the notch shape morphs into the pill.
-    private var barShape: UnevenRoundedRectangle {
-        let top: CGFloat = barState.form == .notch ? 0 : barCornerRadius
-        return UnevenRoundedRectangle(
-            topLeadingRadius: top,
-            bottomLeadingRadius: barCornerRadius,
-            bottomTrailingRadius: barCornerRadius,
-            topTrailingRadius: top,
-            style: .continuous
-        )
-    }
-
-    private var shellSize: CGSize? {
+    /// Concrete shell size for every form (`.notch`, `.compact`, `.full`) so SwiftUI always
+    /// interpolates width & height smoothly instead of snapping between explicit and intrinsic sizes.
+    private var resolvedShellSize: CGSize {
         switch barState.form {
         case .full:
-            return nil
+            return CGSize(width: resolvedFullBarWidth, height: targetRowHeight + topSpacerHeight)
         case .compact:
             return TopBarFormPolicy.compactSize
         case .notch:
@@ -1987,6 +2109,14 @@ private struct UnifiedTopBarView: View {
         }
     }
 
+    private var isShowingGuideRow: Bool {
+        displayMode == .working
+            && guideController.isActive
+            && appState.phase == .sleeping
+            && appState.pendingConfirmation == nil
+            && !isErrorState
+    }
+
     private var currentFullBarWidth: CGFloat {
         StatusPillController.fullBarWidth(
             mode: displayMode,
@@ -1996,35 +2126,68 @@ private struct UnifiedTopBarView: View {
         )
     }
 
+    private var resolvedFullBarWidth: CGFloat {
+        if isShowingGuideRow {
+            return max(248, barState.notchWidth + 28)
+        }
+        return currentFullBarWidth
+    }
+
     private var barOffsetX: CGFloat {
         switch barState.form {
         case .notch: return 0
         case .compact: return barState.offset(forWidth: TopBarFormPolicy.compactSize.width)
-        case .full: return barState.offset(forWidth: currentFullBarWidth)
+        case .full: return barState.offset(forWidth: resolvedFullBarWidth)
         }
     }
 
-    private var barAnimation: Animation? {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86)
+    /// Directional expand (`fastStart` 0.18 s) vs retract (`exit` 0.14 s) for notch/island morphing.
+    private var formAnimation: Animation {
+        if barState.form == .full {
+            return CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reducedMotion)
+        }
+        return CueMotion.adaptiveExit(duration: 0.14, reduceMotion: reducedMotion)
+    }
+
+    /// State-transition animation (`ready` ↔ `typing` ↔ `working` ↔ `paused` ↔ `undo`).
+    private var modeAnimation: Animation {
+        if barState.isTyping {
+            return CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reducedMotion)
+        }
+        return CueMotion.adaptiveFastStart(duration: CueMotion.Timing.morph, reduceMotion: reducedMotion)
+    }
+
+    private var presentationAnimation: Animation {
+        barState.isPresented
+            ? CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reducedMotion)
+            : CueMotion.adaptiveExit(duration: 0.14, reduceMotion: reducedMotion)
     }
 
     private var borderStrokeColor: Color {
         if appState.steeringNotedFlash {
-            return Color(red: 0.30, green: 0.86, blue: 0.54).opacity(0.85)
+            return accentColor
         }
         if case .ready(let isOpenMic) = displayMode {
             if isOpenMic {
-                return Color(red: 0.36, green: 0.78, blue: 1.0).opacity(isHoveringReady ? 0.44 : 0.30)
+                return accentColor
             }
-            return Color.white.opacity(isHoveringReady ? 0.18 : 0.11)
+            return inkColor
         }
         if isErrorState {
-            return Color(red: 1.0, green: 0.38, blue: 0.38).opacity(0.45)
+            return accentColor
         }
         if appState.pausedByUserTakeover {
-            return Color(red: 1.0, green: 0.72, blue: 0.30).opacity(0.45)
+            return warningColor
         }
-        return Color.white.opacity(0.12)
+        return inkColor
+    }
+
+    private var activeShadowOffset: CGFloat {
+        switch barState.form {
+        case .notch: return CueTheme.Metrics.compactShadowOffset
+        case .compact: return CueTheme.Metrics.compactShadowOffset
+        case .full: return CueTheme.Metrics.shadowOffset
+        }
     }
 
     private var topSpacerHeight: CGFloat {
@@ -2057,7 +2220,6 @@ private struct UnifiedTopBarView: View {
     }
 
     var body: some View {
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let above = barState.opensAbove
         ZStack(alignment: above ? .bottom : .top) {
             if barState.isTyping {
@@ -2077,27 +2239,42 @@ private struct UnifiedTopBarView: View {
                 unifiedBarShell
                     .offset(x: barOffsetX)
                     .padding(above ? .bottom : .top, barState.barEdgeInset)
-                    .animation(barAnimation, value: displayMode)
-                    .animation(barAnimation, value: barState.form)
-                    .animation(barAnimation, value: barState.isNotchWide)
+                    .animation(formAnimation, value: barState.form)
+                    .animation(formAnimation, value: barState.barEdgeInset)
+                    .animation(modeAnimation, value: displayMode)
+                    .animation(modeAnimation, value: barState.isNotchWide)
+                    .animation(modeAnimation, value: appState.pausedByUserTakeover)
+                    .animation(modeAnimation, value: appState.phase)
+                    .animation(modeAnimation, value: appState.steeringNotedFlash)
                 if !above {
                     barCards
                 }
             }
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reducedMotion),
+                value: appState.questionOnScreen != nil
+            )
+            .animation(
+                CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reducedMotion),
+                value: appState.backgroundPiPThumbnail != nil
+            )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: above ? .bottom : .top)
             .opacity(barState.isPresented ? 1.0 : 0.0)
-            .scaleEffect(barState.isPresented ? 1.0 : 0.92, anchor: above ? .bottom : .top)
-            .offset(y: barState.isPresented ? 0 : (above ? 10 : -10))
-            .animation(
-                reduceMotion
-                    ? nil
-                    : (barState.isPresented
-                       ? .spring(response: 0.28, dampingFraction: 0.84)
-                       : .easeOut(duration: 0.16)),
-                value: barState.isPresented
+            .scaleEffect(
+                reducedMotion ? 1.0 : (barState.isPresented ? 1.0 : 0.94),
+                anchor: above ? .bottom : .top
             )
+            .offset(y: reducedMotion ? 0 : (barState.isPresented ? 0 : (above ? 10 : -10)))
+            .animation(presentationAnimation, value: barState.isPresented)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onChange(of: barState.isVisible) { _, visible in
+            if !visible {
+                isShellHovered = false
+                isHoveringReady = false
+                isHoveringStop = false
+            }
+        }
         .task(id: barState.focusTrigger) {
             guard barState.isTyping else { return }
             try? await Task.sleep(nanoseconds: 30_000_000)
@@ -2126,16 +2303,20 @@ private struct UnifiedTopBarView: View {
                 StatusPillController.shared.hideCommandBar(restoreFocus: true)
             }
         }
-        .environment(\.colorScheme, .dark)
     }
 
     /// The confirmation card and the background tab preview, next to the bar.
     @ViewBuilder
     private var barCards: some View {
+        let cardTransition: AnyTransition = reducedMotion
+            ? .opacity
+            : .opacity.combined(with: .move(edge: barState.opensAbove ? .bottom : .top))
+
         // SafetyGate Confirm popover unfolds cleanly next to the unified bar.
         if let pending = appState.questionOnScreen {
             confirmPill(pending)
                 .offset(x: barState.offset(forWidth: ConfirmCard.width(for: pending)))
+                .transition(cardTransition)
         }
 
         // Background Browser Mini-PiP tucked cleanly next to the bar.
@@ -2149,23 +2330,38 @@ private struct UnifiedTopBarView: View {
                 tabID: appState.backgroundPiPTabID
             )
             .offset(x: barState.offset(forWidth: StatusPillController.backgroundTabCardWidth))
+            .transition(cardTransition)
         }
     }
 
-    // MARK: - Single Pure-Black Morphing Bar Shell
+    // MARK: - Single Scribble Morphing Bar Shell
 
-    /// The bar itself. Solid black inside its rounded shape and nothing outside it: no shadow, no
-    /// backdrop. (A SwiftUI shadow here used to be cut off by the window's top edge, which drew a
-    /// faint sharp-cornered rectangle behind the bar.)
+    /// Raised Scribble card surface: warm paper/chalk-on-slate fill, `1.75 pt` anchored wobbly ink
+    /// outline, and a hard 50% checkerboard offset shadow (no blur, no Liquid Glass).
+    /// Uses a single `AnimatableNotchWobblyShape` across `.notch`, `.compact`, and `.full` so
+    /// corners, wobble, size, and shadow morph seamlessly without structural view teardown.
     private var unifiedBarShell: some View {
         let isFull = barState.form == .full
+        let isNotch = barState.form == .notch
+        let above = barState.opensAbove
+        let shadowOffset = activeShadowOffset
+        let shellShape = AnimatableNotchWobblyShape(
+            topCornerRadius: isNotch ? 0 : barCornerRadius,
+            bottomCornerRadius: barCornerRadius,
+            wobble: isNotch ? 0 : CueTheme.Metrics.cardWobble,
+            seed: CueTheme.seed(for: "cue.hud.bar")
+        )
+        let contentTransition: AnyTransition = reducedMotion
+            ? .opacity
+            : .opacity.combined(with: .offset(y: above ? 4 : -4))
+
         return ZStack {
             switch barState.form {
             case .full:
                 barContentRow
                     .frame(height: targetRowHeight)
                     .padding(.top, topSpacerHeight)
-                    .transition(.opacity)
+                    .transition(contentTransition)
             case .compact:
                 compactRestingGlyph
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2173,37 +2369,68 @@ private struct UnifiedTopBarView: View {
                     .contextMenu { moveToTopCenterMenuItem }
                     .transition(.opacity)
             case .notch:
-                // Nothing inside: it reads as part of the notch.
-                Color.clear
+                // Notch-docked lip with Cue's peeking fingertips holding the bezel edge.
+                CueFingersView(fingerWidth: 7, fingerHeight: 8, spacing: 22)
+                    .offset(y: isShellHovered && !reducedMotion ? 1.5 : 0)
+                    .animation(
+                        CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reducedMotion),
+                        value: isShellHovered
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 1)
                     .contentShape(Rectangle())
                     .contextMenu { moveToTopCenterMenuItem }
                     .accessibilityElement()
-                    .accessibilityLabel("Ask Benson")
+                    .accessibilityLabel("Ask Cue")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { StatusPillController.shared.showCommandBar() }
+                    .transition(.opacity)
             }
         }
-        .frame(width: shellSize?.width, height: shellSize?.height)
-        .background(Color.black)
+        .frame(width: resolvedShellSize.width, height: resolvedShellSize.height)
+        .background {
+            shellShape.fill(cardColor)
+        }
         .overlay(alignment: .bottom) {
             if isFull && displayMode == .undoChip && appState.undoAnswer == .none {
                 DrainingHairlineBar(
                     startedAt: appState.undoChipStartedAt,
                     duration: appState.undoChipDuration,
                     isPaused: appState.isUndoHoverPaused || !barState.isVisible,
-                    color: Color.white.opacity(0.55)
+                    color: accentColor
                 )
             }
         }
         .overlay {
-            barShape
-                .strokeBorder(borderStrokeColor.opacity(barState.form == .notch ? 0 : 1), lineWidth: appState.steeringNotedFlash ? 1.15 : 0.85)
+            shellShape
+                .stroke(
+                    isNotch ? inkColor : borderStrokeColor,
+                    style: StrokeStyle(lineWidth: CueTheme.Metrics.line, lineCap: .round, lineJoin: .round)
+                )
+                .mask {
+                    Rectangle().padding(.top, isNotch ? NotchBarLayout.openTopInset : 0)
+                }
                 .allowsHitTesting(false)
         }
-        .clipShape(barShape)
-        .contentShape(barShape)
+        .clipShape(shellShape)
+        .background(alignment: .topLeading) {
+            CueCheckerShadow(
+                cornerRadius: barCornerRadius,
+                offset: shadowOffset,
+                seed: CueTheme.seed(for: "cue.hud.shadow")
+            )
+            .padding(.trailing, -shadowOffset)
+            .padding(.bottom, -shadowOffset)
+            .opacity(isNotch ? 0 : 1)
+        }
+        .contentShape(shellShape)
         .onHover { hovering in
-            if hovering { StatusPillController.shared.pointerEnteredBar() }
+            isShellHovered = hovering
+            if hovering {
+                StatusPillController.shared.pointerEnteredBar()
+            } else {
+                StatusPillController.shared.pointerExitedBar()
+            }
         }
         // At rest the whole small bar is the click and drag target; the full bar's rows have
         // their own (its buttons and text field must keep working).
@@ -2229,12 +2456,15 @@ private struct UnifiedTopBarView: View {
             .onEnded { _ in StatusPillController.shared.pointerEnded(onClick: onClick) }
     }
 
-    /// The compact resting pill shows only a small, still mark.
+    /// The compact resting pill shows Cue awake and friendly when ready, sleeping when paused/off,
+    /// and perking up immediately when hovered.
     private var compactRestingGlyph: some View {
-        let micAvailable = appState.isWakeListeningEnabled && !appState.isListeningPausedForLock && !appState.isMuted
-        return BensonMark(size: 18, palette: micAvailable ? .blue : .softBlue, strength: 0.92)
+        let isDormant = !appState.isWakeListeningEnabled || appState.isListeningPausedForLock
+        let micAvailable = !isDormant && !appState.isMuted
+        let pose: CueMascotPose = isShellHovered ? .confirming : (isDormant ? .sleeping : .resting)
+        return CueMark(size: 20, pose: pose, strength: micAvailable ? 1 : 0.55)
             .accessibilityElement()
-            .accessibilityLabel("Ask Benson")
+            .accessibilityLabel("Ask Cue")
             .accessibilityHint(barState.hotkeySpokenName.map { "Opens inline typing. Shortcut: \($0)." } ?? "Opens inline typing")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { StatusPillController.shared.showCommandBar() }
@@ -2247,28 +2477,33 @@ private struct UnifiedTopBarView: View {
             EmptyView()
         case .ready(let isOpenMic):
             readyRow(isOpenMic: isOpenMic)
+                .transition(.opacity)
         case .typing(let isSteering):
             typingRow(isSteering: isSteering)
+                .transition(.opacity)
         case .undoChip:
             undoRow
+                .transition(.opacity)
         case .working:
-            if guideController.isActive && appState.phase == .sleeping && appState.pendingConfirmation == nil && !isErrorState {
+            if isShowingGuideRow {
                 guideModeRow
+                    .transition(.opacity)
             } else {
                 workingRow
+                    .transition(.opacity)
             }
         }
     }
 
     // MARK: - Mode 1: Ready / Open-Mic Row
 
-    /// Why Benson let the last words go, when it did.
+    /// Why Cue let the last words go, when it did.
     private var readyText: String {
         if let note = appState.barNote { return note }
         if appState.isMuted { return "Muted. Click to type…" }
         if appState.isVoiceIDRejectionShown { return "Voice ID: not you?" }
         // Follow-ups need the wake word while something plays.
-        return appState.isOpenMicHeldForMedia ? "Say \(appState.wakeWord.capitalized) first" : "Ask Benson…"
+        return appState.isOpenMicHeldForMedia ? "Say \(appState.wakeWord.capitalized) first" : "Ask Cue…"
     }
 
     private func readyRow(isOpenMic: Bool) -> some View {
@@ -2289,13 +2524,13 @@ private struct UnifiedTopBarView: View {
                 if isOpenMic {
                     LiveCaptionInlineView(
                         fallbackText: readyText,
-                        fallbackColor: Color.white.opacity(isHoveringReady ? 0.88 : 0.58),
+                        fallbackColor: isHoveringReady ? inkColor : inkSecondary,
                         fallbackWeight: .medium
                     )
                 } else {
-                    Text(appState.isVoiceIDRejectionShown || appState.isMuted || appState.barNote != nil ? readyText : "Ask Benson…")
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(isHoveringReady ? 0.88 : 0.58))
+                    Text(appState.isVoiceIDRejectionShown || appState.isMuted || appState.barNote != nil ? readyText : "Ask Cue…")
+                        .font(CueTheme.bodyFont(size: 12.5, weight: .medium))
+                        .foregroundStyle(isHoveringReady ? inkColor : inkSecondary)
                         .lineLimit(1)
                 }
 
@@ -2304,13 +2539,14 @@ private struct UnifiedTopBarView: View {
                 // No room for both at the notch's width; the shortcut is also in the tooltip. A note needs the room, and there may be no key.
                 if !barState.isNotchWide, appState.barNote == nil, !barState.hotkeyHint.isEmpty {
                     Text(barState.hotkeyHint)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.white.opacity(isHoveringReady ? 0.56 : 0.42))
+                        .font(CueTheme.monoFont(size: 10, weight: .semibold))
+                        .foregroundStyle(isHoveringReady ? inkColor : inkSecondary)
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.horizontal, 6.5)
                         .padding(.vertical, 2.5)
-                        .background(Color.white.opacity(0.08), in: Capsule())
+                        .background(paperColor, in: Capsule())
+                        .overlay(Capsule().stroke(inkFaint, lineWidth: CueTheme.Metrics.hairline))
                         .transition(.opacity)
                 }
             }
@@ -2320,10 +2556,10 @@ private struct UnifiedTopBarView: View {
             // drags the bar. A drag never counts as a click.
             .gesture(barPointerGesture { StatusPillController.shared.handleReadyBarTap() })
             .help(
-                barState.hotkeySpokenName.map { "Click to type to Benson, or press \($0) to talk. Drag to move the bar." }
-                    ?? "Click to type to Benson. Drag to move the bar."
+                barState.hotkeySpokenName.map { "Click to type to Cue, or press \($0) to talk. Drag to move the bar." }
+                    ?? "Click to type to Cue. Drag to move the bar."
             )
-            .accessibilityLabel("Ask Benson")
+            .accessibilityLabel("Ask Cue")
             .accessibilityHint("Opens inline typing")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { StatusPillController.shared.showCommandBar() }
@@ -2332,6 +2568,7 @@ private struct UnifiedTopBarView: View {
         .padding(.trailing, 10)
         .frame(width: barState.isNotchWide ? barState.notchWidth : readyBarWidth)
         .onHover { isHoveringReady = $0 }
+        .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reducedMotion), value: isHoveringReady)
         .contextMenu { moveToTopCenterMenuItem }
     }
 
@@ -2340,15 +2577,15 @@ private struct UnifiedTopBarView: View {
     private func typingRow(isSteering: Bool) -> some View {
         let trimmedEmpty = barState.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return HStack(spacing: 10) {
-            // The same mark as in every other state.
-            BensonMark(size: Self.markSize, palette: .blue, motion: .still)
+            // Vertical CueMark: lunging forward when steering, awake & attentive when typing.
+            CueMark(size: Self.markSize, pose: isSteering ? .acting : .confirming)
                 .accessibilityHidden(true)
 
-            TextField(isSteering ? "Steer Benson…" : barState.placeholder, text: $barState.inputText)
-                .accessibilityLabel(isSteering ? "Steer Benson" : "Command for Benson")
+            TextField(isSteering ? "Steer Cue…" : barState.placeholder, text: $barState.inputText)
+                .accessibilityLabel(isSteering ? "Steer Cue" : "Command for Cue")
                 .textFieldStyle(.plain)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Color.white)
+                .font(CueTheme.bodyFont(size: 13.5, weight: .medium))
+                .foregroundStyle(inkColor)
                 .focused($isFieldFocused)
                 .onSubmit {
                     StatusPillController.shared.submitTypedCommand(barState.inputText)
@@ -2367,9 +2604,10 @@ private struct UnifiedTopBarView: View {
             } label: {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.72))
+                    .foregroundStyle(inkColor)
                     .frame(width: 28, height: 28)
-                    .background(Color.white.opacity(0.09), in: Circle())
+                    .background(paperColor, in: Circle())
+                    .overlay(Circle().stroke(inkColor, lineWidth: CueTheme.Metrics.hairline))
             }
             .buttonStyle(.plain)
             .help("Switch to voice listening")
@@ -2380,9 +2618,9 @@ private struct UnifiedTopBarView: View {
             } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(onInkColor)
                     .frame(width: 28, height: 28)
-                    .background(trimmedEmpty ? Color.white.opacity(0.30) : Color.white, in: Circle())
+                    .background(trimmedEmpty ? inkFaint : inkColor, in: Circle())
             }
             .buttonStyle(.plain)
             .disabled(trimmedEmpty)
@@ -2399,22 +2637,23 @@ private struct UnifiedTopBarView: View {
     private var workingRow: some View {
         let isRecActive = appState.isScreenRecording || (appState.screenRecordingCountdown ?? 0) > 0
         let canSteer = (appState.phase == .thinking || appState.phase == .acting)
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let isNarrow = barState.isNotchWide && !appState.pausedByUserTakeover
         let rowWidth: CGFloat = appState.pausedByUserTakeover ? 344 : isNarrow ? barState.notchWidth : readyBarWidth
-        let look = BensonMark.look(
-            phase: appState.phase,
-            isRecording: isRecActive,
-            isError: isErrorState,
-            isPaused: appState.pausedByUserTakeover
-        )
+        let pose: CueMascotPose = {
+            if appState.steeringNotedFlash { return .happy }
+            return CueMark.pose(
+                phase: appState.phase,
+                isRecording: isRecActive,
+                isError: isErrorState,
+                isPaused: appState.pausedByUserTakeover
+            )
+        }()
 
         return HStack(spacing: 8) {
-            BensonMark(
+            CueMark(
                 size: Self.markSize,
-                palette: look.palette,
-                motion: barState.isVisible && displayMode == .working ? look.motion : .still,
-                strength: look.palette == .amber && look.motion == .still ? 0.75 : 1
+                pose: barState.isVisible && displayMode == .working ? pose : .resting,
+                strength: appState.pausedByUserTakeover ? 0.72 : 1
             )
             .padding(.trailing, 1)
             .accessibilityHidden(true)
@@ -2422,27 +2661,30 @@ private struct UnifiedTopBarView: View {
             HStack(spacing: 6) {
                 if isRecActive {
                     Circle()
-                        .fill(Color(red: 1.0, green: 0.30, blue: 0.30))
+                        .fill(accentColor)
                         .frame(width: 7, height: 7)
                 }
 
                 if (appState.phase == .listening || appState.isHoldingForVoice) && !isRecActive && !isErrorState {
                     LiveCaptionInlineView(
                         fallbackText: statusTitle,
-                        fallbackColor: Color.white,
+                        fallbackColor: inkColor,
                         fallbackWeight: .semibold
                     )
                     .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text(statusTitle)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(isErrorState ? Color(red: 1.0, green: 0.72, blue: 0.72) : Color.white)
+                        .font(CueTheme.bodyFont(size: 12.5, weight: .semibold))
+                        .foregroundStyle(isErrorState ? accentColor : inkColor)
                         .lineLimit(1)
                         .minimumScaleFactor(isNarrow ? 0.85 : 1)
                         .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)
                         .contentTransition(.numericText())
-                        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: statusTitle)
+                        .animation(
+                            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reducedMotion),
+                            value: statusTitle
+                        )
                 }
 
                 if !isNarrow { Spacer(minLength: 4) }
@@ -2460,7 +2702,7 @@ private struct UnifiedTopBarView: View {
             })
             .help(pillHoverText)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Benson status: \(statusTitle)")
+            .accessibilityLabel("Cue status: \(statusTitle)")
 
             PauseResumeButton(appState: appState)
 
@@ -2474,9 +2716,10 @@ private struct UnifiedTopBarView: View {
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(Color.white.opacity(0.86))
+                        .foregroundStyle(inkColor)
                         .frame(width: 20, height: 20)
-                        .background(Color.white.opacity(0.16), in: Circle())
+                        .background(paperColor, in: Circle())
+                        .overlay(Circle().stroke(inkColor, lineWidth: CueTheme.Metrics.hairline))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
@@ -2493,10 +2736,10 @@ private struct UnifiedTopBarView: View {
                 } label: {
                     ZStack {
                         Circle()
-                            .fill(isHoveringStop ? Color.white : Color.white.opacity(0.94))
+                            .fill(isHoveringStop ? accentColor : inkColor)
                             .frame(width: 20, height: 20)
                         RoundedRectangle(cornerRadius: 2.0, style: .continuous)
-                            .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
+                            .fill(onInkColor)
                             .frame(width: 7, height: 7)
                     }
                     .frame(width: 28, height: 28)
@@ -2504,8 +2747,9 @@ private struct UnifiedTopBarView: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { hovering in isHoveringStop = hovering }
-                .accessibilityLabel(isRecActive ? "Stop screen recording" : "Stop Benson immediately")
-                .help(isRecActive ? "Stop screen recording" : "Stop Benson immediately")
+                .animation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reducedMotion), value: isHoveringStop)
+                .accessibilityLabel(isRecActive ? "Stop screen recording" : "Stop Cue immediately")
+                .help(isRecActive ? "Stop screen recording" : "Stop Cue immediately")
             }
         }
         .padding(.leading, markInset)
@@ -2521,15 +2765,17 @@ private struct UnifiedTopBarView: View {
             JarvisOrchestrator.shared.undoLastTask()
         } label: {
             HStack(spacing: 6) {
+                CueMark(size: 24, pose: .happy)
+                    .accessibilityHidden(true)
                 Text("↩ Undo")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                    .font(CueTheme.bodyFont(size: 12.5, weight: .semibold))
+                    .foregroundStyle(inkColor)
                 if !appState.lastTaskUndoSummary.isEmpty {
                     Text("·")
-                        .foregroundStyle(Color.white.opacity(0.45))
+                        .foregroundStyle(inkFaint)
                     Text(appState.lastTaskUndoSummary)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.72))
+                        .font(CueTheme.bodyFont(size: 11.5, weight: .medium))
+                        .foregroundStyle(inkSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
@@ -2546,7 +2792,7 @@ private struct UnifiedTopBarView: View {
             appState.setUndoHoverPaused(hovering)
         }
         .contextMenu { moveToTopCenterMenuItem }
-        .help("Rewind Benson's last reversible actions")
+        .help("Rewind Cue's last reversible actions")
         .accessibilityLabel(appState.lastTaskUndoSummary.isEmpty ? "Undo last task" : "Undo: \(appState.lastTaskUndoSummary)")
     }
 
@@ -2554,45 +2800,40 @@ private struct UnifiedTopBarView: View {
 
     private var guideModeRow: some View {
         HStack(spacing: 8) {
-            Text("Step \(guideController.stepProgressLabel)")
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(Color(red: 0.39, green: 0.70, blue: 1.0))
+            CueMark(size: 24, pose: .confirming)
+                .accessibilityHidden(true)
 
-            Button {
+            Text("Step \(guideController.stepProgressLabel)")
+                .font(CueTheme.monoFont(size: 12, weight: .semibold))
+                .foregroundStyle(accentColor)
+
+            Button("Next") {
                 guideController.advanceStep()
-            } label: {
-                Text("Next")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(Color.black)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3.5)
-                    .background(Color.white, in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CueScribbleButtonStyle(variant: .primary, isCompact: true, seed: CueTheme.seed(for: "hud.guide.next")))
             .accessibilityLabel("Next guide step")
 
-            Button {
+            Button("Done") {
                 guideController.stop(completed: false, dismissedByUser: true)
-            } label: {
-                Text("Done")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.86))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3.5)
-                    .background(Color.white.opacity(0.14), in: Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CueScribbleButtonStyle(variant: .secondary, isCompact: true, seed: CueTheme.seed(for: "hud.guide.done")))
             .accessibilityLabel("End guide")
         }
-        .padding(.horizontal, 14)
-        .frame(minWidth: max(224, barState.notchWidth + 28))
+        .padding(.horizontal, 12)
+        .frame(minWidth: max(248, barState.notchWidth + 28))
         .contextMenu { moveToTopCenterMenuItem }
     }
 
     // MARK: - Secondary Cards Below Bar (Background Mini-PiP & SafetyGate Confirm)
 
     private func backgroundPiPCard(image: NSImage, title: String, tabID: String?) -> some View {
-        Button {
+        let shape = CueWobblyRect(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            wobble: CueTheme.Metrics.cardWobble,
+            seed: CueTheme.seed(for: "hud.pip.card"),
+            anchored: true
+        )
+        return Button {
             if let tabID {
                 let port = AppState.shared.cdpPort
                 Task {
@@ -2603,21 +2844,21 @@ private struct UnifiedTopBarView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 5) {
                     Circle()
-                        .fill(Color(red: 0.36, green: 0.88, blue: 0.54))
+                        .fill(accentColor)
                         .frame(width: 6, height: 6)
                     Text(title.isEmpty ? "Background Tab" : title)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.88))
+                        .font(CueTheme.bodyFont(size: 10.5, weight: .semibold))
+                        .foregroundStyle(inkColor)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer()
                     Image(systemName: "arrow.up.right.square")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.6))
+                        .foregroundStyle(inkSecondary)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Color.black)
+                .background(cardColor)
 
                 Image(nsImage: image)
                     .resizable()
@@ -2626,11 +2867,22 @@ private struct UnifiedTopBarView: View {
                     .clipped()
             }
             .frame(width: 192)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(shape)
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8)
+                shape.stroke(
+                    inkColor,
+                    style: StrokeStyle(lineWidth: CueTheme.Metrics.line, lineCap: .round, lineJoin: .round)
+                )
             )
+            .background(alignment: .topLeading) {
+                CueCheckerShadow(
+                    cornerRadius: CueTheme.Metrics.cornerRadius,
+                    offset: CueTheme.Metrics.compactShadowOffset,
+                    seed: CueTheme.seed(for: "hud.pip.shadow")
+                )
+                .padding(.trailing, -CueTheme.Metrics.compactShadowOffset)
+                .padding(.bottom, -CueTheme.Metrics.compactShadowOffset)
+            }
         }
         .buttonStyle(.plain)
         .help("Click to focus background browser tab")
@@ -2653,10 +2905,10 @@ private struct UnifiedTopBarView: View {
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("Confirmation required. \(copy.title)")
         .onAppear {
-            Self.postVoiceOverAnnouncement("Benson needs confirmation: \(copy.title)")
+            Self.postVoiceOverAnnouncement("Cue needs confirmation: \(copy.title)")
         }
         .onChange(of: copy) { _, newValue in
-            Self.postVoiceOverAnnouncement("Benson needs confirmation: \(newValue.title)")
+            Self.postVoiceOverAnnouncement("Cue needs confirmation: \(newValue.title)")
         }
     }
 

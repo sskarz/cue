@@ -2777,7 +2777,7 @@ public final class AccessibilityEngine: @unchecked Sendable {
                   !Self.isPointInsideActiveConfirmationCard(globalPoint),
                   let front = NSWorkspace.shared.frontmostApplication,
                   front.processIdentifier != getpid() else {
-                return refused("Blocked background AXPress on Benson UI")
+                return refused("Blocked background AXPress on Cue UI")
             }
             let frontAppEl = AXUIElementCreateApplication(front.processIdentifier)
             AXUIElementSetMessagingTimeout(frontAppEl, 0.15)
@@ -3267,7 +3267,7 @@ public final class AccessibilityEngine: @unchecked Sendable {
         var pid: pid_t = 0
         guard AXUIElementGetPid(el, &pid) == .success, pid > 0 else { return nil }
         if pid == getpid() {
-            return "Blocked AX action on Benson UI"
+            return "Blocked AX action on Cue UI"
         }
         guard let app = NSRunningApplication(processIdentifier: pid) else { return nil }
         let bid = app.bundleIdentifier ?? ""

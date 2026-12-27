@@ -57,7 +57,7 @@ final class KeyComboTests: XCTestCase {
         XCTAssertEqual(problem(KeyCombo(.option, kVK_ANSI_B), others: others), .used(by: .onOff))
         XCTAssertEqual(problem(InputInjector.confirmHotKey, others: others), .used(by: .confirm), "the keys for a question are taken too")
         XCTAssertNil(problem(KeyCombo(.option, kVK_ANSI_M), others: others, free: false), "its own keys again")
-        XCTAssertTrue(KeyCombo.Problem.used(by: .onOff).text(KeyCombo([], kVK_F2)).contains("Turn Benson on or off"))
+        XCTAssertTrue(KeyCombo.Problem.used(by: .onOff).text(KeyCombo([], kVK_F2)).contains("Turn Cue on or off"))
     }
 
     func testKeysThatAppsUseThemselvesComeWithAWarning() {

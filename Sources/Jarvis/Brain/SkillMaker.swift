@@ -146,10 +146,10 @@ public enum SkillMaker {
     /// Goes with what the user says while they talk about a skill.
     static func note(skills: [BensonSkill], name: String? = nil) -> String {
         var text = """
-        SKILLS: the user is talking about a skill: steps Benson repeats later when its name is said. Telling you what it does or should do \
+        SKILLS: the user is talking about a skill: steps Cue repeats later when its name is said. Telling you what it does or should do \
         ("you open X, then you...") is no order to do it now: run none of it. As soon as you know its name and steps, send one `save_skill`, \
         and again with all its steps after each change. If its name or steps are missing, or you can't tell what they mean, ask. Nothing is \
-        saved without `save_skill`, so never say that it is. Leave `say` empty with it: Benson reads out what was saved. What has to be found, \
+        saved without `save_skill`, so never say that it is. Leave `say` empty with it: Cue reads out what was saved. What has to be found, \
         picked or judged each time it runs ("the newest message", "that song from the film") is one `look` step that says what to do in full, \
         with what you know about it: never a guessed address, nor their words as a search. Pages open as tabs of one window; one that goes \
         beside another gets its own: `open_url` with `layout`. A plain request to do something now is done as usual.

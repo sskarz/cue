@@ -182,7 +182,7 @@ enum SettingsActions {
         refreshPermissions(appState)
     }
 
-    /// Resets Benson's stale TCC entry, asks again and opens the list. Returns the note to show.
+    /// Resets Cue's stale TCC entry, asks again and opens the list. Returns the note to show.
     static func repairPermission(_ kind: PermissionRepair.Kind, appState: AppState) -> String {
         let cleared = PermissionRepair.resetOwnEntry(kind: kind)
         PermissionQuestion.ask(orOpen: URL(string: kind.settingsURL)) {
@@ -195,8 +195,8 @@ enum SettingsActions {
         }
         refreshPermissions(appState)
         return cleared
-            ? "Old entry removed. Turn Benson on in the \(kind.title) list. Screen Recording also needs Benson to be quit and reopened."
-            : "Could not remove the old entry automatically. In the \(kind.title) list, select Benson, click the minus button, then add it again."
+            ? "Old entry removed. Turn Cue on in the \(kind.title) list. Screen Recording also needs Cue to be quit and reopened."
+            : "Could not remove the old entry automatically. In the \(kind.title) list, select Cue, click the minus button, then add it again."
     }
 
     // MARK: Listening switch
@@ -211,19 +211,19 @@ enum SettingsActions {
                 appState.micFailureNote = nil
                 WakeAndSTTManager.shared.startListening()
             case .notDetermined:
-                appState.micFailureNote = "Microphone access is needed before Benson can listen."
+                appState.micFailureNote = "Microphone access is needed before Cue can listen."
                 Task { @MainActor in
                     let perms = await WakeAndSTTManager.shared.requestPermissions()
                     refreshPermissions(appState)
                     if perms.mic {
                         appState.micFailureNote = nil
                     } else {
-                        appState.micFailureNote = "Microphone permission is off. Allow Benson in System Settings > Privacy & Security > Microphone."
+                        appState.micFailureNote = "Microphone permission is off. Allow Cue in System Settings > Privacy & Security > Microphone."
                     }
                 }
             case .denied, .restricted:
                 appState.permissions.microphone = false
-                appState.micFailureNote = "Microphone permission is off. Allow Benson in System Settings > Privacy & Security > Microphone."
+                appState.micFailureNote = "Microphone permission is off. Allow Cue in System Settings > Privacy & Security > Microphone."
             @unknown default:
                 appState.micFailureNote = "Microphone permission is unavailable. Check System Settings > Privacy & Security > Microphone."
             }

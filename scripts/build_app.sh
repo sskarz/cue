@@ -2,24 +2,24 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="Benson"
+APP_NAME="Cue"
 SWIFT_EXEC_NAME="Jarvis"
-BUNDLE_ID="com.kenveroworks.benson"
+BUNDLE_ID="com.aere.cue"
 APP_DIR="${ROOT_DIR}/build/${APP_NAME}.app"
 
 # Automatic updates (docs/auto-updates.md): where new releases are announced, and the public key that has to have
 # signed them. A build made before the key is set never updates itself.
-UPDATE_FEED_URL="https://github.com/kenveroworks/benson/releases/latest/download/appcast.xml"
+UPDATE_FEED_URL="https://github.com/sskarz/cue/releases/latest/download/appcast.xml"
 UPDATE_KEY_FILE="${ROOT_DIR}/Resources/update-public-key.txt"
 
 # scripts/update_rehearsal.py only: the updater alone, under its own bundle ID, with a throwaway key and a local feed.
 # The app people get never contains it.
-if [[ -n "${BENSON_UPDATE_REHEARSAL_DIR:-}" ]]; then
+if [[ -n "${CUE_UPDATE_REHEARSAL_DIR:-${BENSON_UPDATE_REHEARSAL_DIR:-}}" ]]; then
   SWIFT_EXEC_NAME="BensonUpdateRehearsal"
-  BUNDLE_ID="com.kenveroworks.benson.updatetest"
-  APP_DIR="${BENSON_UPDATE_REHEARSAL_DIR}/build/${APP_NAME}.app"
-  UPDATE_FEED_URL="${BENSON_UPDATE_REHEARSAL_FEED}"
-  UPDATE_KEY_FILE="${BENSON_UPDATE_REHEARSAL_DIR}/public-key.txt"
+  BUNDLE_ID="com.aere.cue.updatetest"
+  APP_DIR="${CUE_UPDATE_REHEARSAL_DIR:-${BENSON_UPDATE_REHEARSAL_DIR}}/build/${APP_NAME}.app"
+  UPDATE_FEED_URL="${CUE_UPDATE_REHEARSAL_FEED:-${BENSON_UPDATE_REHEARSAL_FEED}}"
+  UPDATE_KEY_FILE="${CUE_UPDATE_REHEARSAL_DIR:-${BENSON_UPDATE_REHEARSAL_DIR}}/public-key.txt"
 fi
 CONTENTS_DIR="${APP_DIR}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
@@ -65,7 +65,7 @@ mkdir -p "${MACOS_DIR}" "${CONTENTS_DIR}/Resources"
 cp "${BIN_PATH}" "${MACOS_DIR}/${APP_NAME}"
 chmod +x "${MACOS_DIR}/${APP_NAME}"
 
-# Copy macOS AppIcon.icns so Jarvis has a crisp native icon in Accessibility, Dock & Finder
+# Copy macOS AppIcon.icns so Cue has a crisp native icon in Accessibility, Dock & Finder
 if [[ -f "${ROOT_DIR}/Resources/AppIcon.icns" ]]; then
   cp "${ROOT_DIR}/Resources/AppIcon.icns" "${CONTENTS_DIR}/Resources/AppIcon.icns"
 fi
@@ -109,10 +109,12 @@ done
 
 # Optional local click model runtime: llama-server built from a pinned llama.cpp release
 # (scripts/build_llama_server.sh, cached in Vendor/llama.cpp). Without it the app works as before and
-# Settings says the runtime is not included. CI builds (CI=true) and BENSON_REQUIRE_LLAMA_SERVER=1 fail
-# instead, so a release never ships without it by accident. BENSON_SKIP_LLAMA_SERVER=1 leaves it out.
-REQUIRE_LLAMA_SERVER="${BENSON_REQUIRE_LLAMA_SERVER:-${CI:+1}}"
-if [[ "${BENSON_SKIP_LLAMA_SERVER:-0}" != "1" ]]; then
+# Settings says the runtime is not included. CI builds (CI=true) and CUE_REQUIRE_LLAMA_SERVER=1
+# (or BENSON_REQUIRE_LLAMA_SERVER=1) fail instead, so a release never ships without it by accident.
+# CUE_SKIP_LLAMA_SERVER=1 (or legacy BENSON_SKIP_LLAMA_SERVER=1) leaves it out.
+REQUIRE_LLAMA_SERVER="${CUE_REQUIRE_LLAMA_SERVER:-${BENSON_REQUIRE_LLAMA_SERVER:-${CI:+1}}}"
+SKIP_LLAMA_SERVER="${CUE_SKIP_LLAMA_SERVER:-${BENSON_SKIP_LLAMA_SERVER:-0}}"
+if [[ "${SKIP_LLAMA_SERVER}" != "1" ]]; then
   LLAMA_SERVER_BIN=""
   if zsh "${ROOT_DIR}/scripts/build_llama_server.sh"; then
     LLAMA_SERVER_BIN="$(zsh "${ROOT_DIR}/scripts/build_llama_server.sh" --print)"
@@ -133,7 +135,7 @@ if [[ "${BENSON_SKIP_LLAMA_SERVER:-0}" != "1" ]]; then
 fi
 
 # Native messaging host for the browser extension (Sources/BensonBrowserHost, built above with the app).
-# Benson registers it with each Chromium browser at launch; the browser starts it for the extension.
+# Cue registers it with each Chromium browser at launch; the browser starts it for the extension.
 BROWSER_HOST_BIN="${BUILD_SCRATCH}/release/BensonBrowserHost"
 if [[ ! -x "${BROWSER_HOST_BIN}" ]]; then
   echo "error: the browser extension host was not built (${BROWSER_HOST_BIN})." >&2
@@ -158,8 +160,8 @@ rm -rf "${SPARKLE_DIR}/XPCServices" "${SPARKLE_DIR}/Versions/B/XPCServices" \
 
 # The strictest checks Sparkle has: the feed and the archive must both be signed with the key above, before anything
 # is unpacked. Nothing can stand in for that signature (not a matching Apple signature, not time passing), the feed
-# must be Benson's, and installer packages are refused. No system profile is ever sent. Checking is off until the user
-# says yes in Benson; leaving that key out would make Sparkle show a question of its own.
+# must be Cue's, and installer packages are refused. No system profile is ever sent. Checking is off until the user
+# says yes in Cue; leaving that key out would make Sparkle show a question of its own.
 UPDATE_PLIST=""
 if [[ -n "${UPDATE_PUBLIC_KEY}" ]]; then
   UPDATE_PLIST="  <key>SUFeedURL</key>
@@ -198,7 +200,7 @@ cat > "${CONTENTS_DIR}/Info.plist" << EOF
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleExecutable</key>
-  <string>Benson</string>
+  <string>${APP_NAME}</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
@@ -206,7 +208,9 @@ cat > "${CONTENTS_DIR}/Info.plist" << EOF
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>Benson</string>
+  <string>${APP_NAME}</string>
+  <key>CFBundleDisplayName</key>
+  <string>Aere Cue</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -218,25 +222,25 @@ cat > "${CONTENTS_DIR}/Info.plist" << EOF
   <key>LSUIElement</key>
   <true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Benson listens for your wake word and voice commands.</string>
+  <string>Cue listens for your wake word and voice commands.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Benson uses on-device speech recognition for wake word and command transcription.</string>
+  <string>Cue uses on-device speech recognition for wake word and command transcription.</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>Benson uses AppleScript to control macOS apps and reuse browser tabs quickly without clicking.</string>
+  <string>Cue uses AppleScript to control macOS apps and reuse browser tabs quickly without clicking.</string>
   <key>NSScreenCaptureUsageDescription</key>
-  <string>Benson captures screen frames only when needed to see visual UIs and perform on-device OCR.</string>
+  <string>Cue captures screen frames only when needed to see visual UIs and perform on-device OCR.</string>
   <key>NSAudioCaptureUsageDescription</key>
-  <string>Benson optionally listens to laptop speaker output only to cancel media echo from your microphone.</string>
+  <string>Cue optionally listens to laptop speaker output only to cancel media echo from your microphone.</string>
   <key>NSCalendarsFullAccessUsageDescription</key>
-  <string>Benson reads upcoming calendar events only when you ask about your schedule.</string>
+  <string>Cue reads upcoming calendar events only when you ask about your schedule.</string>
   <key>NSCalendarsUsageDescription</key>
-  <string>Benson reads upcoming calendar events only when you ask about your schedule.</string>
+  <string>Cue reads upcoming calendar events only when you ask about your schedule.</string>
   <key>NSRemindersFullAccessUsageDescription</key>
-  <string>Benson creates reminders only when you explicitly ask it to add a reminder.</string>
+  <string>Cue creates reminders only when you explicitly ask it to add a reminder.</string>
   <key>NSRemindersUsageDescription</key>
-  <string>Benson creates reminders only when you explicitly ask it to add a reminder.</string>
+  <string>Cue creates reminders only when you explicitly ask it to add a reminder.</string>
   <key>NSContactsUsageDescription</key>
-  <string>Benson looks up contact emails or phone numbers only when you ask to contact someone.</string>
+  <string>Cue looks up contact emails or phone numbers only when you ask to contact someone.</string>
 ${UPDATE_PLIST}
 </dict>
 </plist>
@@ -306,6 +310,7 @@ if [[ -n "${SIGN_IDENTITY}" ]]; then
   fi
 else
   PICKED="$(pick_identity "Developer ID Application:")"
+  if [[ -z "${PICKED}" ]]; then PICKED="$(pick_identity "Cue Local Dev")"; fi
   if [[ -z "${PICKED}" ]]; then PICKED="$(pick_identity "Benson Local Dev")"; fi
   if [[ -z "${PICKED}" ]]; then PICKED="$(pick_identity "Jarvis Local Dev")"; fi
   if [[ -n "${PICKED}" ]]; then
@@ -345,7 +350,7 @@ SIGN_ARGS+=(--entitlements "${ENTITLEMENTS_PATH}")
 for helper in "${HELPERS_DIR}"/darian-*(N) "${HELPERS_DIR}"/llama-server(N); do
   codesign "${HELPER_SIGN_ARGS[@]}" "${helper}"
 done
-codesign "${HELPER_SIGN_ARGS[@]}" --identifier com.kenveroworks.benson.browser-host "${HELPERS_DIR}/benson-browser-host"
+codesign "${HELPER_SIGN_ARGS[@]}" --identifier com.aere.cue.browser-host "${HELPERS_DIR}/benson-browser-host"
 
 # Sparkle's own programs, from the inside out. They need no entitlements.
 codesign "${HELPER_SIGN_ARGS[@]}" "${SPARKLE_DIR}/Versions/B/Autoupdate"

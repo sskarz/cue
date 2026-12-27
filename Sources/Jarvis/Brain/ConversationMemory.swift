@@ -7,7 +7,7 @@ public final class ConversationMemory: @unchecked Sendable {
     public static let shared = ConversationMemory(fileURL: sharedFileURL())
     public static let isOnKey = "jarvis.remembersConversation"
     /// Starts the line that says Benson was closed in between.
-    static let restartNote = "- [assistant] Ran: nothing, Benson was closed and opened again"
+    static let restartNote = "- [assistant] Ran: nothing, Cue was closed and opened again"
 
     struct Saved: Codable, Equatable {
         var lines: [String]
@@ -93,7 +93,7 @@ public final class ConversationMemory: @unchecked Sendable {
             values.isExcludedFromBackup = true
             try file.setResourceValues(values)
         } catch {
-            NSLog("Benson could not save its conversation: \(error.localizedDescription)")
+            NSLog("Cue could not save its conversation: \(error.localizedDescription)")
         }
     }
 }

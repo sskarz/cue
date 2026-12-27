@@ -78,7 +78,7 @@ final class Tier2Tests: XCTestCase {
             let res = try await callMCPTool(id: nextID, name: tool, argumentsJSON: #"{"app":"/tmp/evil.app"}"#)
             nextID += 1
             XCTAssertTrue(res.isError)
-            XCTAssertTrue(res.text.contains("Blocked by Benson SafetyGate"), "Got: \(res.text)")
+            XCTAssertTrue(res.text.contains("Blocked by Cue SafetyGate"), "Got: \(res.text)")
             XCTAssertFalse(res.text.contains("Blocked by Jarvis SafetyGate"))
         }
 

@@ -4,7 +4,7 @@ import Foundation
 /// Without it the model has to find out by comparing two pictures, and a message that has gone again it never sees at all.
 /// The same words as in `ScreenReceipt.cs` on Windows and Linux.
 enum ScreenReceipt {
-    static let heading = "WHAT CHANGED ON SCREEN AFTER THOSE STEPS (seen by Benson): "
+    static let heading = "WHAT CHANGED ON SCREEN AFTER THOSE STEPS (seen by Cue): "
 
     /// `flashed`: names and texts that were there at some moment in between and are not there now.
     static func write(_ change: ScreenDifference, flashed: [String] = []) -> String {

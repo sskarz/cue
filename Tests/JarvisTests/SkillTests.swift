@@ -286,7 +286,7 @@ final class SkillMakingTests: XCTestCase {
     func testANameThatIsACommandIsRefusedKindly() async {
         open("Slack")
         let reply = await say("save that as a skill called open mail")
-        XCTAssertEqual(reply, "\u{201C}open mail\u{201D} already does something in Benson. What else should I call it?")
+        XCTAssertEqual(reply, "\u{201C}open mail\u{201D} already does something in Cue. What else should I call it?")
         _ = await say("mail time")
         XCTAssertEqual(store.allSkills().map(\.name), ["mail time"])
     }

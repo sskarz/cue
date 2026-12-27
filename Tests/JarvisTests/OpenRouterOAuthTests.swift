@@ -87,7 +87,7 @@ final class OpenRouterOAuthTests: XCTestCase {
             "code_challenge": "chal-lenge_1",
             "code_challenge_method": "S256",
             "state": "st4te",
-            "key_label": "Benson"
+            "key_label": "Cue"
         ])
         XCTAssertTrue(url.absoluteString.contains("callback_url=http%3A%2F%2Flocalhost%3A51423%2Fcallback"), url.absoluteString)
         XCTAssertFalse(url.absoluteString.contains("code_verifier"), "The verifier never goes in a URL")

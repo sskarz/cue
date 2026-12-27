@@ -273,7 +273,7 @@ final class SettingsSimplificationTests: XCTestCase {
         XCTAssertEqual(SensitiveSites.match(host: "intranet.example.org", userSites: ["example.org"]), .hiddenByUser)
         XCTAssertEqual(SensitiveSites.match(host: "chase.com", userSites: ["chase.com"]), .hiddenByUser, "the user's own entry names the reason")
         XCTAssertNil(SensitiveSites.match(host: "youtube.com", userSites: ["example.org"]))
-        XCTAssertEqual(SensitiveSites.refusal(for: .builtIn), "Benson doesn't work on bank or password manager sites.")
+        XCTAssertEqual(SensitiveSites.refusal(for: .builtIn), "Cue doesn't work on bank or password manager sites.")
         XCTAssertFalse(SensitiveSites.refusal(for: .hiddenByUser).contains("\u{2014}"))
         let hosts = SensitiveSites.extensionHosts(userSites: ["example.org", "chase.com"])
         XCTAssertTrue(hosts.contains("example.org"))

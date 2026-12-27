@@ -4,8 +4,8 @@ import SwiftUI
 
 // MARK: - Setting
 
-/// "Always show command bar": keeps Benson's compact unified input and voice bar at the top of
-/// the screen while Benson is idle, so typing or speaking never starts with hunting for a button.
+/// "Always show command bar": keeps Cue's compact unified input and voice bar at the top of
+/// the screen while Cue is idle, so typing or speaking never starts with hunting for a button.
 enum RestingTypeBarSettings {
     static let defaultsKey = "jarvis.alwaysShowTypeBar"
     static let defaultValue = true
@@ -23,7 +23,7 @@ enum RestingTypeBarPolicy {
         case noScreen
         /// The full command bar is open (or opening) in its place.
         case commandBarOpen
-        /// Benson is listening, thinking, acting, confirming or driving the pointer. Its own clicks
+        /// Cue is listening, thinking, acting, confirming or driving the pointer. Its own clicks
         /// and lookups near the top edge must never land on the bar.
         case bensonWorking
         case replyShowing
@@ -96,7 +96,7 @@ enum RestingTypeBarLayout {
     static let rowHeightBelowNotch: CGFloat = 26
     /// Total height on displays without a notch: about the menu bar plus a few points.
     static let heightWithoutNotch: CGFloat = 28
-    static let cornerRadius: CGFloat = 12
+    static let cornerRadius: CGFloat = CueTheme.Metrics.floatingCornerRadius
     /// Mirrors `StatusPillController`: panel width, and the tallest panel it shows (the confirm card).
     static let pillPanelWidth: CGFloat = 368
     static let pillTallestPanelHeight: CGFloat = 448
@@ -162,7 +162,7 @@ enum RestingTypeBarLayout {
 // MARK: - Panel and view
 
 /// Never key, never main and non-activating: resting on screen never takes keyboard focus or
-/// activates Benson. A click on it opens the full command bar.
+/// activates Cue. A click on it opens the full command bar.
 private final class RestingTypeBarPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -189,6 +189,8 @@ private struct RestingTypeBarView: View {
     let onActivate: () -> Void
 
     @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var barShape: UnevenRoundedRectangle {
         UnevenRoundedRectangle(
@@ -201,38 +203,52 @@ private struct RestingTypeBarView: View {
     }
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let cardColor = CueTheme.Swatches.card.color(dark: dark)
+        let paperColor = CueTheme.Swatches.paper.color(dark: dark)
+        let inkColor = CueTheme.Swatches.ink.color(dark: dark)
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+        let inkFaint = CueTheme.Swatches.inkFaint.color(dark: dark)
+        let reduced = reduceMotion || CueMotion.prefersReduceMotion
+
         Button(action: onActivate) {
             VStack(spacing: 0) {
                 Color.clear.frame(height: model.notchHeight + model.topBleed)
                 HStack(spacing: 7) {
-                    Image(systemName: "keyboard")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(isHovered ? 0.72 : 0.46))
-                    Text("Type to Benson")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(isHovered ? 0.84 : 0.54))
+                    CueMark(size: 20, pose: isHovered ? .confirming : .resting)
+                        .frame(width: 20, height: 20)
+                    Text("Type to Cue")
+                        .font(CueTheme.bodyFont(size: 12, weight: .semibold))
+                        .foregroundStyle(isHovered ? inkColor : inkSecondary)
                         .lineLimit(1)
                     Spacer(minLength: 6)
                     Text(model.hotkeyHint)
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Color.white.opacity(0.42))
+                        .font(CueTheme.monoFont(size: 10, weight: .semibold))
+                        .foregroundStyle(inkSecondary)
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Color.white.opacity(0.08), in: Capsule())
+                        .background(paperColor, in: Capsule())
+                        .overlay(Capsule().stroke(inkFaint, lineWidth: CueTheme.Metrics.hairline))
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            // Same treatment as the full bar: solid black on every macOS version (no Liquid Glass),
-            // rounded bottom corners clipped, and a hairline on the sides and bottom only so the top
-            // meets the bezel with no pale line. No shadow: the panel is exactly the bar.
-            .background(Color.black)
+            .background {
+                ZStack {
+                    CueCheckerShadow(
+                        cornerRadius: RestingTypeBarLayout.cornerRadius,
+                        offset: CueTheme.Metrics.compactShadowOffset,
+                        seed: CueTheme.seed(for: "resting.bar.shadow")
+                    )
+                    barShape.fill(cardColor)
+                }
+            }
             .overlay {
                 barShape
-                    .strokeBorder(Color.white.opacity(isHovered ? 0.16 : 0.11), lineWidth: 0.75)
+                    .strokeBorder(inkColor, lineWidth: CueTheme.Metrics.line)
                     .mask {
                         Rectangle().padding(.top, NotchBarLayout.openTopInset)
                     }
@@ -243,29 +259,34 @@ private struct RestingTypeBarView: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .accessibilityLabel("Type to Benson")
+        .animation(
+            CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduced),
+            value: isHovered
+        )
+        .accessibilityLabel("Type to Cue")
         .accessibilityHint(Text(model.activationHint))
         .opacity(model.isPresented ? 1.0 : 0.0)
-        .offset(y: model.isPresented ? 0 : -6)
+        .offset(y: reduced ? 0 : (model.isPresented ? 0 : -6))
         .animation(
-            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeOut(duration: 0.18),
+            model.isPresented
+                ? CueMotion.adaptiveFastStart(duration: CueMotion.Timing.panel, reduceMotion: reduced)
+                : CueMotion.adaptiveExit(duration: 0.14, reduceMotion: reduced),
             value: model.isPresented
         )
-        .environment(\.colorScheme, .dark)
     }
 }
 
-/// The first click on the bar must act even though Benson is not the active app.
+/// The first click on the bar must act even though Cue is not the active app.
 private final class RestingTypeBarHostingView: NSHostingView<RestingTypeBarView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 // MARK: - Controller
 
-/// Resting state of the Notch Command Bar. When "Always show the type bar" is on and Benson is idle,
-/// a compact "Type to Benson" bar stays at the top center. A click on it, or the command bar
+/// Resting state of the Notch Command Bar. When "Always show the type bar" is on and Cue is idle,
+/// a compact "Type to Cue" bar stays at the top center. A click on it, or the command bar
 /// hotkey, opens the full bar through `NotchCommandBarController.show()`; after submit, Esc or
-/// losing focus it comes back. It steps aside whenever Benson is working or the status pill or a
+/// losing focus it comes back. It steps aside whenever Cue is working or the status pill or a
 /// reply card would sit where it is. With the setting off nothing here is shown.
 @MainActor
 final class RestingTypeBarController {
@@ -279,7 +300,7 @@ final class RestingTypeBarController {
     private static let maxFadeRetries = 20
     /// Keeps the resting bar under the full bar while the full bar animates open.
     private static let handoffNanos: UInt64 = 200_000_000
-    /// After one of Benson's own synthetic clicks hits the bar, stay out of the way this long.
+    /// After one of Cue's own synthetic clicks hits the bar, stay out of the way this long.
     private static let syntheticClickBackoffNanos: UInt64 = 3_000_000_000
     /// Same tag `InputInjector` stamps on every event it posts.
     private static let syntheticEventTag: Int64 = 0x4A52_5653_0001
@@ -519,19 +540,16 @@ final class RestingTypeBarController {
         refreshHotkeyLabels()
         if p.isVisible && model.isPresented { return }
 
+        let hasPendingPresent = presentTask != nil && p.isVisible && !model.isPresented
+        if hasPendingPresent { return }
         presentTask?.cancel()
         presentTask = nil
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            model.isPresented = true
-            p.orderFrontRegardless()
-            return
-        }
         var snap = Transaction(animation: nil)
         snap.disablesAnimations = true
         withTransaction(snap) {
             model.isPresented = false
         }
-        // Ordered front without becoming key or activating Benson.
+        // Ordered front without becoming key or activating Cue.
         p.orderFrontRegardless()
         presentTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 16_000_000)
@@ -550,7 +568,7 @@ final class RestingTypeBarController {
         }
     }
 
-    /// Gets out of the way at once, so it never overlaps the pill or catches one of Benson's clicks.
+    /// Gets out of the way at once, so it never overlaps the pill or catches one of Cue's clicks.
     private func hideNow() {
         hideTask?.cancel()
         hideTask = nil
@@ -589,7 +607,7 @@ final class RestingTypeBarController {
     // MARK: Activation
 
     private func activateFromRest() {
-        // Benson's own synthetic clicks (an action or an MCP client aiming at something under the
+        // Cue's own synthetic clicks (an action or an MCP client aiming at something under the
         // bar) must never open the command bar. Step aside so a retry reaches its real target.
         if let cg = NSApp.currentEvent?.cgEvent,
            cg.getIntegerValueField(.eventSourceUserData) == Self.syntheticEventTag {
@@ -610,7 +628,6 @@ final class RestingTypeBarController {
         )
         // Just under the full command bar (`statusBar + 2`), which opens over it.
         p.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-        p.appearance = NSAppearance(named: .darkAqua)
         p.sharingType = (appState?.stealthOnScreenShare ?? false) ? .none : .readOnly
         p.backgroundColor = .clear
         p.isOpaque = false

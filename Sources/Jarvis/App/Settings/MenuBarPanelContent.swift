@@ -27,7 +27,7 @@ enum MenuBarPanelRow: Hashable {
 
 /// Something that needs the user's attention, shown as a row near the top.
 enum MenuBarPanelAlert: Hashable {
-    /// macOS denies Benson the microphone. Opens System Settings.
+    /// macOS denies Cue the microphone. Opens System Settings.
     case micBlocked(note: String)
     /// The microphone could not start for another reason. Retries it.
     case micFailed(note: String)
@@ -39,7 +39,7 @@ enum MenuBarPanelAlert: Hashable {
     case permissionsStale([PermissionRepair.Kind])
     /// A newer release exists. Opens the release page.
     case update(tag: String)
-    /// An update is downloaded. Restarts Benson for it.
+    /// An update is downloaded. Restarts Cue for it.
     case updateReady(version: String)
 
     var isActionable: Bool {
@@ -63,7 +63,7 @@ enum MenuBarPanelAlert: Hashable {
     var title: String {
         switch self {
         case .micBlocked, .micFailed:
-            return "Benson can\u{2019}t hear you"
+            return "Cue can\u{2019}t hear you"
         case .pausedForLock:
             return "Listening is paused"
         case .mediaHoldsOpenMic:
@@ -73,7 +73,7 @@ enum MenuBarPanelAlert: Hashable {
         case .update:
             return "Update available"
         case .updateReady(let version):
-            return "Benson \(version) is ready"
+            return "Cue \(version) is ready"
         }
     }
 
@@ -90,9 +90,9 @@ enum MenuBarPanelAlert: Hashable {
         case .permissionsStale(let kinds):
             return "macOS stopped applying \(kinds.count == 1 ? "it" : "them") after an update."
         case .update(let tag):
-            return "Download Benson \(tag)"
+            return "Download Cue \(tag)"
         case .updateReady:
-            return "Or it installs when you\u{2019}re not using Benson."
+            return "Or it installs when you\u{2019}re not using Cue."
         }
     }
 
@@ -108,7 +108,7 @@ enum MenuBarPanelAlert: Hashable {
     var help: String? {
         switch self {
         case .micBlocked(let note): return note
-        case .update: return "Opens the latest Benson release on GitHub. Nothing installs on its own."
+        case .update: return "Opens the latest Cue release on GitHub. Nothing installs on its own."
         case .permissionsStale: return "Opens Permissions in Settings."
         default: return nil
         }
@@ -120,7 +120,7 @@ enum MenuBarPanelAlert: Hashable {
         case .micFailed: return "Starts the microphone again"
         case .permissionsStale: return "Opens Permissions in Settings"
         case .update: return "Opens the release page in your browser"
-        case .updateReady: return "Restarts Benson to install the update"
+        case .updateReady: return "Restarts Cue to install the update"
         case .pausedForLock, .mediaHoldsOpenMic: return nil
         }
     }
@@ -149,8 +149,8 @@ struct MenuBarPanelInputs: Equatable {
     var phase: JarvisPhase = .sleeping
     var isSessionAwake = false
     var errorLabel: String? = nil
-    /// The wake phrase as the user sees it ("Hey Benson").
-    var wakePhrase = "Benson"
+    /// The wake phrase as the user sees it ("Hey Cue").
+    var wakePhrase = "Cue"
     var isSetupNeeded = false
     var hasModel = true
     var hasAccessibility = true
@@ -207,7 +207,7 @@ struct MenuBarPanelContent: Equatable {
         var watcherSummary: String?
     }
 
-    /// The model Benson uses right now and whether it can answer.
+    /// The model Cue uses right now and whether it can answer.
     struct Model: Equatable {
         enum Status: Equatable {
             case ready

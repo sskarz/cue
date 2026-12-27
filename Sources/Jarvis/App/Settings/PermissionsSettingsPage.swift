@@ -93,7 +93,7 @@ struct PermissionsSettingsPage: View {
         }
     }
 
-    /// Connected, or a link to get Benson's extension for Chromium browsers.
+    /// Connected, or a link to get Cue's extension for Chromium browsers.
     private var browserExtensionRow: some View {
         let browsers = browserExtension.connectedBrowsers
         let connected = !browsers.isEmpty
@@ -105,7 +105,7 @@ struct PermissionsSettingsPage: View {
                 Button("Get the Extension") {
                     NSWorkspace.shared.open(BrowserExtensionLinks.getExtension)
                 }
-                .help("Opens the Benson extension for Chrome, Brave, Edge, Arc and Vivaldi")
+                .help("Opens the Cue extension for Chrome, Brave, Edge, Arc and Vivaldi")
             }
         } label: {
             HStack(spacing: 10) {
@@ -113,8 +113,8 @@ struct PermissionsSettingsPage: View {
                 SettingLabel(
                     title: "Browser extension",
                     detail: connected
-                        ? "Connected in \(ListFormatter.localizedString(byJoining: browsers)). Benson uses pages through their buttons and fields, without your pointer."
-                        : "Lets Benson use web pages through their buttons and fields, without moving your pointer."
+                        ? "Connected in \(ListFormatter.localizedString(byJoining: browsers)). Cue uses pages through their buttons and fields, without your pointer."
+                        : "Lets Cue use web pages through their buttons and fields, without moving your pointer."
                 )
             }
         }
@@ -173,7 +173,7 @@ struct PermissionsSettingsPage: View {
 
     // MARK: - Stale permissions
 
-    /// After an update, macOS can keep showing Benson as allowed while the permission no longer
+    /// After an update, macOS can keep showing Cue as allowed while the permission no longer
     /// applies to the new copy. This explains the remove-and-re-add step and offers to do the
     /// removal.
     @ViewBuilder
@@ -193,10 +193,10 @@ struct PermissionsSettingsPage: View {
                 )
                 ForEach(stale, id: \.rawValue) { kind in
                     SettingsRow(title: kind.title) {
-                        Button("Reset Benson's Entry") {
+                        Button("Reset Cue's Entry") {
                             permissionRepairNote = SettingsActions.repairPermission(kind, appState: appState)
                         }
-                        .help("Removes Benson's old entry so macOS asks again, then opens the \(kind.title) list")
+                        .help("Removes Cue's old entry so macOS asks again, then opens the \(kind.title) list")
                         Button("Open Settings…") {
                             if let url = URL(string: kind.settingsURL) {
                                 NSWorkspace.shared.open(url)

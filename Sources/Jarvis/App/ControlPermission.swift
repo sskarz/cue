@@ -20,7 +20,7 @@ struct ControlPermission: Equatable, Sendable {
 
     func detail(usual: String) -> String {
         guard isOverride else { return usual }
-        return "Lets Benson click and type for you. macOS calls this \(systemName) and shows five strong warnings. "
+        return "Lets Cue click and type for you. macOS calls this \(systemName) and shows five strong warnings. "
             + "Every app that needs it gets them."
     }
 }

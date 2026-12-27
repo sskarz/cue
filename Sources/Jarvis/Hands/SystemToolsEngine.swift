@@ -287,7 +287,7 @@ private final class PrecompiledBrowserAppleScriptRunner: @unchecked Sendable {
         whyUnread = "it did not answer in time"
         return await onQueue(BulkTabSnapshot?.none) { cont in
             guard self.mayControl(kind) else {
-                self.whyUnread = "macOS has not said yet whether Benson may control it"
+                self.whyUnread = "macOS has not said yet whether Cue may control it"
                 cont.resume(returning: nil)
                 return
             }

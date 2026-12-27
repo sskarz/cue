@@ -355,7 +355,7 @@ public final class SystemAudioLoopback: @unchecked Sendable {
 
         // Capture full stereo speaker mix (including Benson's own TTS when playing so AEC can cancel it).
         let tapDesc = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
-        tapDesc.name = "Benson System Audio Loopback"
+        tapDesc.name = "Cue System Audio Loopback"
         tapDesc.uuid = UUID()
         tapDesc.isPrivate = true
         tapDesc.muteBehavior = .unmuted
@@ -397,7 +397,7 @@ public final class SystemAudioLoopback: @unchecked Sendable {
 
         let tapUID = tapDesc.uuid.uuidString
         let tapOnlyDict: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Benson Loopback Aggregate",
+            kAudioAggregateDeviceNameKey: "Cue Loopback Aggregate",
             kAudioAggregateDeviceUIDKey: "com.kenveroworks.benson.loopback.\(UUID().uuidString)",
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,

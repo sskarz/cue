@@ -318,7 +318,7 @@ public enum TopBarForm: Equatable, Sendable {
     case notch
     /// At rest anywhere else: a small pill.
     case compact
-    /// The full bar ("Ask Benson…", Benson's status, typing).
+    /// The full bar ("Ask Cue…", Cue's status, typing).
     case full
 }
 
@@ -326,14 +326,14 @@ public enum TopBarForm: Equatable, Sendable {
 public enum TopBarFormPolicy {
     /// Visible strip of the notch-width bar below the notch itself.
     public static let notchLip: CGFloat = 4
-    public static let notchCornerRadius: CGFloat = 10
+    public static let notchCornerRadius: CGFloat = CueTheme.Metrics.floatingCornerRadius
     public static let compactSize = CGSize(width: 96, height: 24)
 
     public struct Inputs: Equatable, Sendable {
         public var mode: UnifiedBarDisplayMode
         /// The pointer is on the bar, or left it a moment ago.
         public var isPointerHolding: Bool = false
-        /// Benson finished a moment ago, so the bar waits before shrinking.
+        /// Cue finished a moment ago, so the bar waits before shrinking.
         public var isHeldOpen: Bool = false
         public var isDragging: Bool = false
         public var isReplyShowing: Bool = false

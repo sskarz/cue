@@ -178,8 +178,8 @@ final class AppLifecyclePolicyTests: XCTestCase {
             voicePackProgress: "Downloading Parakeet v2: 42% (3 of 8 files)", now: now
         )
         XCTAssertEqual(downloading, "Downloading Parakeet v2: 42% (3 of 8 files)")
-        XCTAssertEqual(JarvisAppDelegate.menuBarAccessibilityLabel(phase: .sleeping, listening: false), "Benson, listening off")
-        XCTAssertEqual(JarvisAppDelegate.menuBarAccessibilityLabel(phase: .acting, listening: true), "Benson, working")
+        XCTAssertEqual(JarvisAppDelegate.menuBarAccessibilityLabel(phase: .sleeping, listening: false), "Cue, listening off")
+        XCTAssertEqual(JarvisAppDelegate.menuBarAccessibilityLabel(phase: .acting, listening: true), "Cue, working")
     }
 
     // MARK: - Voice pack download progress
@@ -242,7 +242,7 @@ final class AppLifecyclePolicyTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ThingsToTry.examples.count, 5)
         XCTAssertTrue(ThingsToTry.howToStop.contains("Esc twice"))
         XCTAssertTrue(ThingsToTry.howToStop.contains("stop"))
-        XCTAssertEqual(ThingsToTry.placeholder(forIndex: 0), "Ask Benson anything…")
+        XCTAssertEqual(ThingsToTry.placeholder(forIndex: 0), "Ask Cue anything…")
         XCTAssertEqual(
             ThingsToTry.placeholder(forIndex: ThingsToTry.commandBarPlaceholders.count),
             ThingsToTry.placeholder(forIndex: 0),

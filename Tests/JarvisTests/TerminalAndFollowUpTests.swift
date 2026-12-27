@@ -106,7 +106,7 @@ final class TerminalAndFollowUpTests: XCTestCase {
         XCTAssertEqual(card(context)?.title, "Delete “old” for good?")
         XCTAssertEqual(card(context)?.detail, "")
         context.recentTypedText = "make deploy"
-        XCTAssertEqual(card(context)?.title, "Run what Benson types in Terminal?")
+        XCTAssertEqual(card(context)?.title, "Run what Cue types in Terminal?")
         // Nothing is known to be typed: it still says what the key does, in words.
         context.recentTypedText = ""
         XCTAssertEqual(card(context)?.title, "Run what is typed in Terminal?")

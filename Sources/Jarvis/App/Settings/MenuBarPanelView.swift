@@ -2,10 +2,9 @@ import AppKit
 import AVFoundation
 import SwiftUI
 
-/// The menu bar popover, laid out like Apple's own menu bar extras (the Wi-Fi menu): a bold
-/// "Benson" header with the listening switch, plain sections with small grey headers and thin
-/// separators, and menu-item rows at the bottom with their shortcuts in grey. Its only controls
-/// are the listening switch, effort and the model; everything else opens Settings. Which rows
+/// The menu bar popover, styled in Aere Browser's Scribble UI/UX: Warm Paper / Chalk on Slate
+/// index card with `1.75 pt` wobbly `ink` outline, hard checker shadow, vertical `CueMark`,
+/// `CueScribbleToggleStyle` listening switch, and crisp `CueMotion` highlights. Which rows
 /// appear is decided in `MenuBarPanelContent`.
 public struct MenuBarPanelView: View {
     @ObservedObject var appState: AppState
@@ -29,13 +28,26 @@ public struct MenuBarPanelView: View {
         self.onQuit = onQuit
     }
 
-    static let width: CGFloat = 300
+    static let width: CGFloat = 312
+
+    @Environment(\.colorScheme) private var colorScheme
 
     /// Snapshot renders only: the row drawn highlighted, to check the hover look.
     static var snapshotHighlight: MenuBarPanelRow?
 
     public var body: some View {
+        let dark = colorScheme == .dark
         let content = MenuBarPanelContent(inputs)
+        let cardColor = CueTheme.Swatches.card.color(dark: dark)
+        let inkColor = CueTheme.Swatches.ink.color(dark: dark)
+        let shadowOffset = CueTheme.Metrics.compactShadowOffset
+        let shape = CueWobblyRect(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            wobble: CueTheme.Metrics.cardWobble,
+            seed: CueTheme.seed(for: "cue.menubar.panel"),
+            anchored: true
+        )
+
         VStack(alignment: .leading, spacing: 0) {
             header(content)
 
@@ -67,9 +79,27 @@ public struct MenuBarPanelView: View {
             menuItems(content)
         }
         .padding(.top, 10)
-        .padding(.bottom, 5)
+        .padding(.bottom, 7)
         .frame(width: Self.width, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+        .background {
+            ZStack {
+                CueCheckerShadow(
+                    cornerRadius: CueTheme.Metrics.cornerRadius,
+                    offset: shadowOffset,
+                    seed: CueTheme.seed(for: "cue.menubar.panel")
+                )
+                .padding(.trailing, -shadowOffset)
+                .padding(.bottom, -shadowOffset)
+                shape.fill(cardColor)
+                shape.stroke(
+                    inkColor,
+                    style: StrokeStyle(lineWidth: CueTheme.Metrics.line, lineCap: .round, lineJoin: .round)
+                )
+            }
+        }
+        .padding(.trailing, shadowOffset)
+        .padding(.bottom, shadowOffset)
         .background(PanelWindowReader(keyboard: keyboard))
         .environmentObject(keyboard)
         .onAppear {
@@ -121,6 +151,7 @@ public struct MenuBarPanelView: View {
         input.isSessionAwake = appState.isSessionAwake
         input.errorLabel = appState.errorPillLabel
         input.wakePhrase = WakePhraseChoice.displayName(forPreset: appState.wakeWord.lowercased())
+            .replacingOccurrences(of: "Benson", with: "Cue")
         input.isSetupNeeded = SettingsActions.isSetupNeeded(appState)
         input.hasModel = SettingsActions.hasConfiguredModel(appState)
         input.hasAccessibility = appState.permissions.accessibility
@@ -264,13 +295,27 @@ public struct MenuBarPanelView: View {
     // MARK: - Header
 
     private func header(_ content: MenuBarPanelContent) -> some View {
-        HStack(alignment: .center, spacing: 8) {
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+        let pose = CueMark.pose(
+            phase: appState.phase,
+            isRecording: appState.phase == .listening,
+            isError: appState.phase == .error,
+            isPaused: !appState.isWakeListeningEnabled || appState.isListeningPausedForLock
+        )
+
+        return HStack(alignment: .center, spacing: 10) {
+            CueMark(size: 36, pose: pose)
+                .accessibilityHidden(true)
+
             VStack(alignment: .leading, spacing: 1) {
-                Text("Benson")
-                    .font(.system(size: 13, weight: .bold))
+                Text("Cue")
+                    .font(CueTheme.titleFont(size: 16))
+                    .foregroundStyle(ink)
                 Text(content.statusLine)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .font(CueTheme.bodyFont(size: 11))
+                    .foregroundStyle(inkSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -280,12 +325,11 @@ public struct MenuBarPanelView: View {
             Spacer(minLength: 8)
 
             Toggle("Listening", isOn: $appState.isWakeListeningEnabled)
-                .toggleStyle(BensonSwitchStyle())
+                .toggleStyle(CueScribbleToggleStyle())
                 .labelsHidden()
-                .controlSize(.small)
                 .accessibilityLabel("Listening")
                 .accessibilityHint("Turns the microphone and wake word on or off")
-                .help("Turn the microphone and wake word on or off. Benson remembers this after a restart.")
+                .help("Turn the microphone and wake word on or off. Cue remembers this after a restart.")
         }
         .padding(.horizontal, PanelMetrics.contentInset)
         .padding(.bottom, 4)
@@ -369,8 +413,8 @@ public struct MenuBarPanelView: View {
                     row: .stop,
                     icon: PanelIcon(symbol: "stop.fill", tone: .danger),
                     title: "Stop",
-                    help: "Stop what Benson is doing",
-                    accessibilityHint: "Stops what Benson is doing"
+                    help: "Stop what Cue is doing",
+                    accessibilityHint: "Stops what Cue is doing"
                 ) { perform(.stop) }
             }
             PanelActionRow(
@@ -388,7 +432,7 @@ public struct MenuBarPanelView: View {
                     row: .clearDrawings,
                     icon: PanelIcon(symbol: "scribble", tone: .neutral),
                     title: "Clear Drawings",
-                    help: "Remove Benson\u{2019}s drawings from the screen"
+                    help: "Remove Cue\u{2019}s drawings from the screen"
                 ) { perform(.clearDrawings) }
             }
             if let watcher = session.watcherSummary {
@@ -459,14 +503,14 @@ public struct MenuBarPanelView: View {
                 row: .settings,
                 title: "Settings\u{2026}",
                 trailing: .shortcut("\u{2318},"),
-                help: "Open Benson Settings"
+                help: "Open Cue Settings"
             ) { perform(.settings) }
             .keyboardShortcut(",", modifiers: .command)
             PanelActionRow(
                 row: .quit,
-                title: "Quit Benson",
+                title: "Quit Cue",
                 trailing: .shortcut("\u{2318}Q"),
-                help: "Quit Benson completely"
+                help: "Quit Cue completely"
             ) { perform(.quit) }
             .keyboardShortcut("q", modifiers: .command)
         }
@@ -662,26 +706,32 @@ private struct PanelIconCircle: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
         Image(systemName: icon.symbol)
             .font(.system(size: 10.5, weight: .semibold))
-            .foregroundStyle(glyph)
+            .foregroundStyle(glyph(dark: dark))
             .frame(width: PanelMetrics.iconSize, height: PanelMetrics.iconSize)
-            .background(Circle().fill(fill))
-            .opacity(isEnabled ? 1 : 0.5)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(fill(dark: dark))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(ink, lineWidth: CueTheme.Metrics.hairline))
+            )
+            .opacity(isEnabled ? 1 : 0.45)
             .accessibilityHidden(true)
     }
 
-    private var fill: Color {
+    private func fill(dark: Bool) -> Color {
         switch icon.tone {
-        case .neutral: return Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.09)
-        case .accent: return .accentColor
-        case .warning: return Color(nsColor: .systemOrange)
-        case .danger: return Color(nsColor: .systemRed)
+        case .neutral: return CueTheme.Swatches.paper.color(dark: dark)
+        case .accent: return CueTheme.Swatches.ink.color(dark: dark)
+        case .warning: return CueTheme.Swatches.warningText.color(dark: dark)
+        case .danger: return CueTheme.Swatches.accent.color(dark: dark)
         }
     }
 
-    private var glyph: Color {
-        icon.tone == .neutral ? Color.primary.opacity(0.8) : .white
+    private func glyph(dark: Bool) -> Color {
+        icon.tone == .neutral ? CueTheme.Swatches.ink.color(dark: dark) : CueTheme.Swatches.onInk.color(dark: dark)
     }
 }
 
@@ -698,16 +748,23 @@ private enum PanelTrailing: Equatable {
     case checkmark
 }
 
-/// The rounded fill behind a highlighted row.
+/// The hand-drawn highlight behind a hovered or focused row.
 private struct PanelHighlight: View {
     let isHighlighted: Bool
     var isPressed = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let base = colorScheme == .dark ? 0.12 : 0.085
+        let dark = colorScheme == .dark
+        let paper = CueTheme.Swatches.paper.color(dark: dark)
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let accent = CueTheme.Swatches.accent.color(dark: dark)
         RoundedRectangle(cornerRadius: PanelMetrics.cornerRadius, style: .continuous)
-            .fill(Color.primary.opacity(isHighlighted || isPressed ? (isPressed ? base + 0.06 : base) : 0))
+            .fill(isHighlighted || isPressed ? paper : Color.clear)
+            .overlay(
+                RoundedRectangle(cornerRadius: PanelMetrics.cornerRadius, style: .continuous)
+                    .stroke(isPressed ? accent : (isHighlighted ? ink : Color.clear), lineWidth: CueTheme.Metrics.hairline)
+            )
     }
 }
 
@@ -723,23 +780,28 @@ private struct PanelRowLabel: View {
     var isHighlighted = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.panelRowPressed) private var isPressed
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+
         HStack(alignment: isMultiline ? .top : .center, spacing: 8) {
             if let icon {
                 PanelIconCircle(icon: icon)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.system(size: 13))
-                    .foregroundStyle(isEnabled ? Color.primary : Color.secondary.opacity(0.7))
+                    .font(CueTheme.bodyFont(size: 12.5, weight: isHighlighted ? .semibold : .medium))
+                    .foregroundStyle(isEnabled ? ink : inkSecondary.opacity(0.65))
                     .lineLimit(titleLines)
                     .truncationMode(.tail)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .font(CueTheme.bodyFont(size: 11))
+                        .foregroundStyle(inkSecondary)
                         .lineLimit(subtitleLines)
                         .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)
@@ -748,11 +810,11 @@ private struct PanelRowLabel: View {
             // Centre a single title line on the icon; longer text starts level with it.
             .padding(.top, isMultiline && icon != nil ? 3 : 0)
             Spacer(minLength: 8)
-            trailingView
+            trailingView(dark: dark)
                 .padding(.top, isMultiline && icon != nil ? 3 : 0)
         }
         .padding(.horizontal, PanelMetrics.contentInset - PanelMetrics.highlightInset)
-        .padding(.vertical, icon == nil ? 3 : 2)
+        .padding(.vertical, icon == nil ? 3 : 2.5)
         .frame(maxWidth: .infinity, minHeight: icon == nil ? PanelMetrics.plainRowHeight : PanelMetrics.iconRowHeight, alignment: .leading)
         .background(PanelHighlight(isHighlighted: isEnabled && isHighlighted, isPressed: isEnabled && isPressed))
         .contentShape(Rectangle())
@@ -764,28 +826,36 @@ private struct PanelRowLabel: View {
     }
 
     @ViewBuilder
-    private var trailingView: some View {
+    private func trailingView(dark: Bool) -> some View {
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+        let accent = CueTheme.Swatches.accent.color(dark: dark)
         switch trailing {
         case .none:
             EmptyView()
-        case .text(let text), .shortcut(let text):
+        case .text(let text):
             Text(text)
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                .font(CueTheme.bodyFont(size: 11.5, weight: .medium))
+                .foregroundStyle(inkSecondary)
+                .lineLimit(1)
+                .layoutPriority(1)
+        case .shortcut(let text):
+            Text(text)
+                .font(CueTheme.monoFont(size: 11, weight: .medium))
+                .foregroundStyle(inkSecondary)
                 .lineLimit(1)
                 .layoutPriority(1)
         case .chevron:
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(inkSecondary)
         case .popUp:
             Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(inkSecondary)
         case .checkmark:
             Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(accent)
         }
     }
 }
@@ -886,21 +956,44 @@ private struct PanelInfoRow: View {
     }
 }
 
-/// Fast / Balanced / Thorough as a compact segmented control with the choice explained under
-/// it, the way Control Center embeds a control in a module.
+/// Fast / Balanced / Thorough as compact Scribble buttons with the choice explained underneath.
 private struct PanelEffortRow: View {
     @Binding var selection: SimpleEffortLevel
     let detail: String
     @EnvironmentObject private var keyboard: MenuBarPanelKeyboard
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            PanelSegmentedControl(selection: $selection)
-                .frame(maxWidth: .infinity)
+        let dark = colorScheme == .dark
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                ForEach(SimpleEffortLevel.allCases, id: \.self) { level in
+                    let selected = selection == level
+                    Button {
+                        withAnimation(CueMotion.adaptiveFastStart(duration: CueMotion.Timing.barIn, reduceMotion: reduceMotion)) {
+                            selection = level
+                        }
+                    } label: {
+                        Text(level.displayName)
+                            .font(CueTheme.bodyFont(size: 11.5, weight: selected ? .bold : .medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(CueScribbleButtonStyle(
+                        variant: selected ? .primary : .secondary,
+                        isCircled: selected,
+                        isCompact: true,
+                        seed: CueTheme.seed(for: "menubar.effort.\(level.displayName)")
+                    ))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
 
             Text(detail)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .font(CueTheme.bodyFont(size: 11))
+                .foregroundStyle(inkSecondary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
@@ -914,67 +1007,16 @@ private struct PanelEffortRow: View {
     }
 }
 
-/// A small segmented control whose segments share the full row width, like the controls
-/// Control Center embeds in its modules. SwiftUI's segmented picker keeps its own width.
-private struct PanelSegmentedControl: NSViewRepresentable {
-    @Binding var selection: SimpleEffortLevel
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(selection: $selection)
-    }
-
-    func makeNSView(context: Context) -> NSSegmentedControl {
-        let control = NSSegmentedControl(
-            labels: SimpleEffortLevel.allCases.map(\.displayName),
-            trackingMode: .selectOne,
-            target: context.coordinator,
-            action: #selector(Coordinator.changed(_:))
-        )
-        control.segmentDistribution = .fillEqually
-        control.controlSize = .small
-        control.font = .systemFont(ofSize: NSFont.systemFontSize(for: .small))
-        control.setAccessibilityLabel("Effort")
-        control.setAccessibilityHelp("How hard the model thinks before acting")
-        control.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        return control
-    }
-
-    func updateNSView(_ control: NSSegmentedControl, context: Context) {
-        context.coordinator.selection = $selection
-        let index = SimpleEffortLevel.allCases.firstIndex(of: selection) ?? 0
-        if control.selectedSegment != index {
-            control.selectedSegment = index
-        }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSSegmentedControl, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? nsView.intrinsicContentSize.width, height: nsView.intrinsicContentSize.height)
-    }
-
-    @MainActor
-    final class Coordinator: NSObject {
-        var selection: Binding<SimpleEffortLevel>
-
-        init(selection: Binding<SimpleEffortLevel>) {
-            self.selection = selection
-        }
-
-        @objc func changed(_ sender: NSSegmentedControl) {
-            let all = SimpleEffortLevel.allCases
-            guard all.indices.contains(sender.selectedSegment) else { return }
-            selection.wrappedValue = all[sender.selectedSegment]
-        }
-    }
-}
-
-/// A small grey section title, like "Known Network" in the Wi-Fi menu.
+/// A small hand-drawn section title.
 private struct PanelSectionHeader: View {
     let title: String
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Text(title)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
+        let dark = colorScheme == .dark
+        Text(title.uppercased())
+            .font(CueTheme.monoFont(size: 10, weight: .bold))
+            .foregroundStyle(CueTheme.Swatches.inkSecondary.color(dark: dark))
             .padding(.horizontal, PanelMetrics.contentInset)
             .padding(.top, 2)
             .padding(.bottom, 3)
@@ -982,12 +1024,17 @@ private struct PanelSectionHeader: View {
     }
 }
 
-/// The thin line between sections.
+/// Thin hairline ink separator between sections.
 private struct PanelSeparator: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        Divider()
+        let dark = colorScheme == .dark
+        Rectangle()
+            .fill(CueTheme.Swatches.inkFaint.color(dark: dark))
+            .frame(height: 1)
             .padding(.horizontal, PanelMetrics.contentInset)
-            .padding(.vertical, 5)
+            .padding(.vertical, 6)
             .accessibilityHidden(true)
     }
 }

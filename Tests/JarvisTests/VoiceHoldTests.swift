@@ -64,7 +64,7 @@ final class VoiceHoldTests: XCTestCase {
     }
 
     func testThirdPersonSpeechCarriesOn() {
-        XCTAssertEqual(VoiceHoldPolicy.decide(utterance: "if I say benson open youtube", heldMs: 900, ended: false), .release("not meant for Benson"))
+        XCTAssertEqual(VoiceHoldPolicy.decide(utterance: "if I say benson open youtube", heldMs: 900, ended: false), .release("not meant for Cue"))
     }
 
     func testTheTopBarSaysListeningWhileHolding() {

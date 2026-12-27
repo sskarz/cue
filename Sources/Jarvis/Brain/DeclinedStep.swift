@@ -6,7 +6,7 @@ public enum DeclinedStep {
     static let goOnNote = "The user said no to that step. It was not done. Leave it out, do not reach the same result another way, and go on with the rest of the task. If nothing is left without it, reply with `more_steps: false` and say in one short sentence what was not done."
 
     /// Instead of yes or no, the user said what they want.
-    static let somethingElseNote = "NOT DONE: Benson asked the user about that step, and LIVE USER STEERING is what they said instead of yes. Do what they say now. Take that step again only if it still belongs to what they want: Benson then asks again."
+    static let somethingElseNote = "NOT DONE: Cue asked the user about that step, and LIVE USER STEERING is what they said instead of yes. Do what they say now. Take that step again only if it still belongs to what they want: Cue then asks again."
 
     /// `skipped`: steps of the same plan that had not run yet when the user said no.
     static func endsTask(planIsDone: Bool, skipped: Int, noes: Int) -> Bool {

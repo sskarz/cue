@@ -110,8 +110,8 @@ final class VoiceLexiconTests: XCTestCase {
 
     func testWakeConstantsMatchTheEngine() {
         XCTAssertEqual(Float(VoiceLexicon.builtIn.wake.dormantLogitBias), EarlybirdStream.dormantWakeLogitBias, accuracy: 0.0001)
-        XCTAssertEqual(VoiceLexicon.builtIn.wake.defaultWakeWord, "benson")
-        XCTAssertTrue(VoiceLexicon.builtIn.wake.selectablePhrases.contains("hey benson"))
+        XCTAssertEqual(VoiceLexicon.builtIn.wake.defaultWakeWord, "cue")
+        XCTAssertTrue(VoiceLexicon.builtIn.wake.selectablePhrases.contains("hey cue"))
     }
 
     // MARK: - Golden vectors

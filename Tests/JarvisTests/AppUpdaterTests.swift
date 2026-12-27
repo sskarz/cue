@@ -55,7 +55,7 @@ final class AppUpdaterTests: XCTestCase {
         XCTAssertFalse(says("0.9.3", after: "0.9.3"), "an ordinary start")
         XCTAssertFalse(says("0.9.2", after: "0.9.3"), "going back is not an update")
         XCTAssertFalse(says("0.9.3", after: nil, setupDone: false), "a new user")
-        XCTAssertEqual(UpdateHistory.message(version: "0.9.3"), "Benson is now on 0.9.3.")
+        XCTAssertEqual(UpdateHistory.message(version: "0.9.3"), "Cue is now on 0.9.3.")
     }
 
     func testDoesNotRestartAgainAndAgainForAnUpdateThatDoesNotInstall() {
@@ -105,7 +105,7 @@ final class AppUpdaterTests: XCTestCase {
     }
 
     func testTheWordsAreTheAgreedOnes() {
-        XCTAssertEqual(UpdateQuestion.text, "Keep Benson up to date")
+        XCTAssertEqual(UpdateQuestion.text, "Keep Cue up to date")
         XCTAssertEqual(UpdateQuestion.detail, "Updates are signed and install when you're not using it.")
         XCTAssertEqual(UpdateText.switchTitle, "Update automatically")
         XCTAssertEqual(UpdateQuestion.goOn, "Continue")
@@ -164,7 +164,7 @@ final class AppUpdaterTests: XCTestCase {
         ] {
             XCTAssertTrue(script.contains("<key>\(key)</key>\n  \(value)"), key)
         }
-        XCTAssertTrue(script.contains("https://github.com/kenveroworks/benson/releases/latest/download/appcast.xml"))
+        XCTAssertTrue(script.contains("https://github.com/sskarz/cue/releases/latest/download/appcast.xml"))
     }
 
     func testOnlyAPushedTagMayPublishOrWriteToTheRepository() throws {
@@ -180,10 +180,10 @@ final class AppUpdaterTests: XCTestCase {
     // MARK: - Wording
 
     func testTheUpdateLineSaysWhatHappens() {
-        XCTAssertEqual(UpdateText.statusTitle(.downloading(version: "0.6.0"), automatic: true), "Downloading Benson 0.6.0\u{2026}")
-        XCTAssertEqual(UpdateText.statusTitle(.ready(version: "0.6.0"), automatic: true), "Benson 0.6.0 is ready to install")
-        XCTAssertEqual(UpdateText.statusTitle(.installing(version: "0.6.0"), automatic: true), "Restarting for Benson 0.6.0\u{2026}")
-        XCTAssertEqual(UpdateText.statusTitle(.idle, automatic: true, updatedTo: "0.6.0"), "Updated to Benson 0.6.0")
+        XCTAssertEqual(UpdateText.statusTitle(.downloading(version: "0.6.0"), automatic: true), "Downloading Cue 0.6.0\u{2026}")
+        XCTAssertEqual(UpdateText.statusTitle(.ready(version: "0.6.0"), automatic: true), "Cue 0.6.0 is ready to install")
+        XCTAssertEqual(UpdateText.statusTitle(.installing(version: "0.6.0"), automatic: true), "Restarting for Cue 0.6.0\u{2026}")
+        XCTAssertEqual(UpdateText.statusTitle(.idle, automatic: true, updatedTo: "0.6.0"), "Updated to Cue 0.6.0")
         XCTAssertEqual(UpdateText.statusTitle(.idle, automatic: true), "Update check")
         XCTAssertTrue(UpdateText.statusDetail(.ready(version: "1"), automatic: true, current: "0.5.9").hasPrefix("You have 0.5.9. "))
         XCTAssertTrue(UpdateText.statusDetail(.ready(version: "1"), automatic: true, hasReminders: true).contains("reminders"))

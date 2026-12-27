@@ -115,7 +115,7 @@ public final class AppUpdater: NSObject {
         let updater = self.updater ?? SPUUpdater(
             hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self
         )
-        updater.userAgentString = "Benson"
+        updater.userAgentString = "Cue"
         updater.sendsSystemProfile = false
         updater.automaticallyChecksForUpdates = isAutomatic
         updater.automaticallyDownloadsUpdates = isAutomatic
@@ -210,7 +210,7 @@ public final class AppUpdater: NSObject {
         relaunchRequestedAt = nil
         guard !userAsked, Date().timeIntervalSince(requestedAt) < 60, let host else { return true }
         guard host.quietSecondsNeeded() != nil else {
-            host.log("Update postponed: Benson is busy.")
+            host.log("Update postponed: Cue is busy.")
             // It was never installed, so it did not fail either.
             UserDefaults.standard.removeObject(forKey: UpdateHistory.triedKey)
             return false

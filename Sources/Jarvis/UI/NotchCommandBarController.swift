@@ -6,7 +6,7 @@ import AppKit
 /// rectangular and showed square corners outside the rounded bottom).
 enum NotchBarLayout {
     static let barWidth: CGFloat = 456
-    static let cornerRadius: CGFloat = 20
+    static let cornerRadius: CGFloat = CueTheme.Metrics.floatingCornerRadius
     /// Transparent margin on each side of the bar, wide enough for the full 3-sigma SwiftUI shadow blur.
     static let sidePadding: CGFloat = 46
     /// Transparent margin below the bar (full 3-sigma shadow blur plus its downward offset).
@@ -62,7 +62,7 @@ enum NotchBarLayout {
     }
 }
 
-/// Thin facade routing Notch Command Bar interactions into Benson's single unified top bar
+/// Thin facade routing Notch Command Bar interactions into Cue's single unified top bar
 /// (`StatusPillController`), so typing, steering, voice listening, and status share one surface.
 @MainActor
 public final class NotchCommandBarController: NSObject {

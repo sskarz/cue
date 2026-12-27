@@ -216,7 +216,7 @@ final class SkillTerminalQuestionTests: XCTestCase {
         let risk = try XCTUnwrap(opening(context))
         let card = ConfirmCopy(summary: risk.summary, reason: risk.reason, preview: risk.preview, plain: risk.plain)
         XCTAssertEqual(card.title, "Open Terminal and start something there?")
-        XCTAssertEqual(card.message, "Benson can’t tell everything this does.")
+        XCTAssertEqual(card.message, "Cue can’t tell everything this does.")
         XCTAssertEqual(card.detail, "")
         // Opening it, or starting an assistant there, harms nothing.
         XCTAssertNil(opening(SafetyOutboundContext()))

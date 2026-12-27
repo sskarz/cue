@@ -135,7 +135,7 @@ struct CommandBarShortcut {
 
     var warning: String? {
         guard isFailed, let selected else { return nil }
-        return "Benson couldn’t register \(selected.name). Another app may be using it. Choose a different shortcut, or type to Benson from its menu."
+        return "Cue couldn’t register \(selected.name). Another app may be using it. Choose a different shortcut, or type to Cue from its menu."
     }
 }
 
@@ -1599,7 +1599,7 @@ public final class AppState: ObservableObject {
             self.phase = .sleeping
             self.liveStatusText = ""
             self.showReply(
-                "Offline Demo\nBenson listens **100% locally**, draws right over your screen, and pauses this card while you hover to copy or scroll. Add an API key (or local Ollama) whenever you're ready!",
+                "Offline Demo\nCue listens **100% locally**, draws right over your screen, and pauses this card while you hover to copy or scroll. Add an API key (or local Ollama) whenever you're ready!",
                 autoHideAfter: 6.0,
                 speak: false,
                 anchor: boxCenter

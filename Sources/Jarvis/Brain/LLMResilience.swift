@@ -457,7 +457,7 @@ public enum LLMErrorClassifier {
         case .missingKey:
             return LLMErrorPresentation(
                 kind: kind,
-                message: "No API key saved. Add one in Benson's settings.",
+                message: "No API key saved. Add one in Cue's settings.",
                 actionLabel: "Add Key",
                 action: .openSettings
             )
@@ -499,21 +499,21 @@ public enum LLMErrorClassifier {
         case .rateLimited:
             return LLMErrorPresentation(
                 kind: kind,
-                message: "\(name) is rate limiting your key. Benson already retried, so wait a few seconds and try again.",
+                message: "\(name) is rate limiting your key. Cue already retried, so wait a few seconds and try again.",
                 actionLabel: retryLabel,
                 action: .retry
             )
         case .overloaded:
             return LLMErrorPresentation(
                 kind: kind,
-                message: "\(name) is overloaded right now. Benson already retried, so try again in a moment.",
+                message: "\(name) is overloaded right now. Cue already retried, so try again in a moment.",
                 actionLabel: retryLabel,
                 action: .retry
             )
         case .serverError:
             return LLMErrorPresentation(
                 kind: kind,
-                message: "\(name) had a server error. Benson already retried, so try again in a moment.",
+                message: "\(name) had a server error. Cue already retried, so try again in a moment.",
                 actionLabel: retryLabel,
                 action: .retry
             )
@@ -534,7 +534,7 @@ public enum LLMErrorClassifier {
         case .network:
             return LLMErrorPresentation(
                 kind: kind,
-                message: "Benson could not reach \(name). Check your connection and try again.",
+                message: "Cue could not reach \(name). Check your connection and try again.",
                 actionLabel: retryLabel,
                 action: .retry
             )
@@ -578,7 +578,7 @@ public enum LLMErrorClassifier {
         case .invalidOutput:
             return LLMErrorPresentation(
                 kind: kind,
-                message: "The model sent a reply Benson could not read. Try again.",
+                message: "The model sent a reply Cue could not read. Try again.",
                 actionLabel: retryLabel,
                 action: .retry
             )

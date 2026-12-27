@@ -225,7 +225,7 @@ public final class SafetyGate {
     /// How often the user said yes on a card.
     private(set) var yeses = 0
     /// Without it the model says that nobody was asked.
-    nonisolated static let saidYesDetail = " (Benson's card asked first, and the user said yes)"
+    nonisolated static let saidYesDetail = " (Cue's card asked first, and the user said yes)"
     /// How Benson itself asks about the message it is about to send ("Does that sound like you?"), from the same plan.
     var ownQuestion: String?
     /// The button or menu item the last yes was for. The app's own "are you sure?" about it is not a second question.
@@ -602,7 +602,7 @@ public final class SafetyGate {
         if uiOps.contains(action.op) {
             if isSystemSecurityOrSelf(appName: effectiveApp, bundleID: effectiveBundle) {
                 return SafetyRisk(
-                    reason: "Blocked interacting with Benson settings or macOS security dialog",
+                    reason: "Blocked interacting with Cue settings or macOS security dialog",
                     summary: Self.protectedTarget,
                     preview: effectiveBundle.isEmpty ? effectiveApp : effectiveBundle,
                     hardBlocked: true
@@ -634,7 +634,7 @@ public final class SafetyGate {
             let rawLow = raw.lowercased()
             if matchesHardBlockedCredential(norm: norm, rawLow: rawLow) {
                 return SafetyRisk(
-                    reason: "Blocked attempt to access Keychain, credentials, or Benson settings",
+                    reason: "Blocked attempt to access Keychain, credentials, or Cue settings",
                     summary: "Blocked credential AppleScript",
                     preview: String(raw.prefix(120)),
                     hardBlocked: true
@@ -677,7 +677,7 @@ public final class SafetyGate {
                 || (!condition.isEmpty && matchesHardBlockedCredential(norm: condNorm, rawLow: condition.lowercased())) {
                 let preview = !thenCmd.isEmpty ? thenCmd : condition
                 return SafetyRisk(
-                    reason: "Blocked screen watcher referencing credentials or Benson settings",
+                    reason: "Blocked screen watcher referencing credentials or Cue settings",
                     summary: "Blocked watch_screen",
                     preview: String(preview.prefix(120)),
                     hardBlocked: true
@@ -712,7 +712,7 @@ public final class SafetyGate {
             let label = (action.label ?? action.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !later.isEmpty && matchesHardBlockedCredential(norm: normalizeForInspection(later), rawLow: later.lowercased()) {
                 return SafetyRisk(
-                    reason: "Blocked scheduled command referencing credentials or Benson settings",
+                    reason: "Blocked scheduled command referencing credentials or Cue settings",
                     summary: "Blocked schedule",
                     preview: String(later.prefix(120)),
                     hardBlocked: true
@@ -772,7 +772,7 @@ public final class SafetyGate {
             if isSystemSecurityOrSelf(appName: target, bundleID: target)
                 || PrivacyAppPolicy.isSystemSecurityOrSelf(bundleID: appBase) {
                 return SafetyRisk(
-                    reason: "Blocked launching protected system or Benson app (\(target))",
+                    reason: "Blocked launching protected system or Cue app (\(target))",
                     summary: "Blocked open_app \(target)",
                     preview: String(target.prefix(80)),
                     hardBlocked: true
@@ -1085,7 +1085,7 @@ public final class SafetyGate {
             if FileTools.readBlockReason(forResolvedPath: resolved) != nil
                 || matchesHardBlockedCredential(norm: normalizeForInspection(resolved), rawLow: resolved.lowercased()) {
                 return SafetyRisk(
-                    reason: "Blocked reading credentials, keys, mail, browser data or Benson settings",
+                    reason: "Blocked reading credentials, keys, mail, browser data or Cue settings",
                     summary: "Blocked read_file",
                     preview: String(resolved.prefix(100)),
                     hardBlocked: true
@@ -1245,7 +1245,7 @@ public final class SafetyGate {
             let rawLow = raw.lowercased()
             if matchesHardBlockedCredential(norm: norm, rawLow: rawLow) {
                 return SafetyRisk(
-                    reason: "Blocked browser script accessing credentials or Benson settings",
+                    reason: "Blocked browser script accessing credentials or Cue settings",
                     summary: "Blocked browser script",
                     preview: String(raw.prefix(100)),
                     hardBlocked: true
@@ -1320,7 +1320,7 @@ public final class SafetyGate {
             let name = (action.target ?? action.label ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let norm = normalizeForInspection(name + " " + (action.text ?? ""))
             if matchesHardBlockedCredential(norm: norm, rawLow: norm) {
-                return SafetyRisk(reason: "Blocked Apple Shortcut referencing credentials or Benson settings", summary: "Blocked run_shortcut", preview: String(name.prefix(80)), hardBlocked: true)
+                return SafetyRisk(reason: "Blocked Apple Shortcut referencing credentials or Cue settings", summary: "Blocked run_shortcut", preview: String(name.prefix(80)), hardBlocked: true)
             }
             return SafetyRisk(
                 reason: webTainted ? "Running an Apple Shortcut after web content requires confirmation" : "Running an Apple Shortcut can perform arbitrary system or network actions",
@@ -1936,7 +1936,7 @@ public final class SafetyGate {
         let label = "\(app) input"
         if !trimmed.isEmpty && matchesHardBlockedCredential(norm: norm, rawLow: rawLow) {
             return SafetyRisk(
-                reason: "Blocked access to Keychain, SSH keys, or Benson security settings",
+                reason: "Blocked access to Keychain, SSH keys, or Cue security settings",
                 summary: "Blocked \(label): \(trimmed.prefix(50))",
                 preview: trimmed,
                 hardBlocked: true,
@@ -2070,7 +2070,7 @@ public final class SafetyGate {
 
         if matchesHardBlockedCredential(norm: norm, rawLow: rawLow) {
             return SafetyRisk(
-                reason: "Blocked access to Keychain, SSH keys, or Benson security settings",
+                reason: "Blocked access to Keychain, SSH keys, or Cue security settings",
                 summary: "Blocked \(sourceLabel): \(trimmed.prefix(50))",
                 preview: trimmed,
                 hardBlocked: true,

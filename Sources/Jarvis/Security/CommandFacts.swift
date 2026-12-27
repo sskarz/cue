@@ -30,7 +30,7 @@ public struct PlainWords: Sendable, Equatable {
     func explanation(leavingOut said: String? = nil) -> String {
         let rest = effects.filter { $0 != said }
         let known = rest.isEmpty ? "" : "\(said == nil ? "This will" : "It will also") \(CommandFacts.list(Array(rest.prefix(3))))."
-        return [known, isClear ? "" : "Benson can’t tell everything this does."].filter { !$0.isEmpty }.joined(separator: " ")
+        return [known, isClear ? "" : "Cue can’t tell everything this does."].filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 

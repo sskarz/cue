@@ -306,7 +306,7 @@ public enum NativeOSTools {
         guard granted else {
             return ToolExecResult(
                 ok: false,
-                output: "Calendar access is not granted (status: \(status.rawValue)). Enable Calendar permission for Benson in System Settings > Privacy & Security > Calendars."
+                output: "Calendar access is not granted (status: \(status.rawValue)). Enable Calendar permission for Cue in System Settings > Privacy & Security > Calendars."
             )
         }
         let store = EKEventStore()
@@ -359,7 +359,7 @@ public enum NativeOSTools {
         guard granted else {
             return ToolExecResult(
                 ok: false,
-                output: "Reminders access is not granted (status: \(status.rawValue)). Enable Reminders permission for Benson in System Settings > Privacy & Security > Reminders."
+                output: "Reminders access is not granted (status: \(status.rawValue)). Enable Reminders permission for Cue in System Settings > Privacy & Security > Reminders."
             )
         }
         let store = EKEventStore()
@@ -418,7 +418,7 @@ public enum NativeOSTools {
         guard granted else {
             return ToolExecResult(
                 ok: false,
-                output: "Contacts access is not granted (status: \(status.rawValue)). Enable Contacts permission for Benson in System Settings > Privacy & Security > Contacts."
+                output: "Contacts access is not granted (status: \(status.rawValue)). Enable Contacts permission for Cue in System Settings > Privacy & Security > Contacts."
             )
         }
         let store = CNContactStore()

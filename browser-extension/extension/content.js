@@ -1,4 +1,4 @@
-// Benson's page agent. The service worker injects it into the top frame of a tab when Benson
+// Cue's page agent. The service worker injects it into the top frame of a tab when Cue
 // first asks about that page. It lists the visible controls and acts on them with DOM events, so
 // the user's real mouse and keyboard are never used. It never reads or fills password fields.
 (() => {
@@ -1025,7 +1025,7 @@
     const control = found.localName === 'label' ? labelledHiddenControl(found) : null;
     const el = control || editableTarget(found);
     if (!el) throw new PageError('not_editable', 'That element does not take text.');
-    if (isSecretField(el)) throw new PageError('password_field', 'Benson never fills password fields.');
+    if (isSecretField(el)) throw new PageError('password_field', 'Cue never fills password fields.');
     if (isDisabled(el)) throw new PageError('disabled', 'That field is turned off (disabled).');
     if (el.readOnly) throw new PageError('not_editable', 'That field is read-only.');
     const text = String(msg.text == null ? '' : msg.text);
@@ -1084,7 +1084,7 @@
     if (el.isContentEditable) {
       // Rich editors (Draft.js, ProseMirror, Lexical, Slate, Notion, Gmail, Slack) break if `textContent` is
       // overwritten directly. Only use `execCommand`, verify the editor text actually updated, and otherwise
-      // throw `unsupported` so Benson falls back cleanly to OS focus + paste/type.
+      // throw `unsupported` so Cue falls back cleanly to OS focus + paste/type.
       const before = clean(el.innerText || el.textContent || '', 400);
       const sel = doc.getSelection();
       const range = doc.createRange();

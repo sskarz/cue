@@ -21,7 +21,7 @@ public enum OpenRouterOAuth {
     public static let exchangeURL = URL(string: "https://openrouter.ai/api/v1/auth/keys")!
     public static let callbackPath = "/callback"
     /// Prefills the label of the key OpenRouter creates.
-    public static let keyLabel = "Benson"
+    public static let keyLabel = "Cue"
     /// Codes expire 10 minutes after they are issued, so waiting longer cannot succeed.
     public static let defaultTimeout: TimeInterval = 600
 
@@ -55,9 +55,9 @@ public enum OpenRouterOAuth {
             case .cancelled:
                 return "Sign-in stopped."
             case .browserUnavailable:
-                return "Benson could not open your browser. Paste a key instead."
+                return "Cue could not open your browser. Paste a key instead."
             case .listenerFailed:
-                return "Benson could not start sign-in on this Mac. Paste a key instead."
+                return "Cue could not start sign-in on this Mac. Paste a key instead."
             case .exchangeFailed(let status, _):
                 return status == 403
                     ? "OpenRouter did not accept the sign-in code. Try again."
@@ -162,11 +162,11 @@ public enum OpenRouterOAuth {
         let (status, title, text): (String, String, String)
         switch outcome {
         case .code:
-            (status, title, text) = ("200 OK", "Signed in", "Benson is finishing sign-in. You can close this tab and go back to Benson.")
+            (status, title, text) = ("200 OK", "Signed in", "Cue is finishing sign-in. You can close this tab and go back to Cue.")
         case .denied:
             (status, title, text) = ("200 OK", "Sign-in cancelled", "Sign-in was cancelled. You can close this tab.")
         case .foreign:
-            (status, title, text) = ("400 Bad Request", "Not this sign-in", "This link is not from the sign-in Benson started. Start again from Benson.")
+            (status, title, text) = ("400 Bad Request", "Not this sign-in", "This link is not from the sign-in Cue started. Start again from Cue.")
         case .notFound:
             (status, title, text) = ("404 Not Found", "Not found", "Nothing here.")
         }

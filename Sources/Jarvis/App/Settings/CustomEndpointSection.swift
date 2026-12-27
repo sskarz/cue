@@ -25,11 +25,11 @@ struct CustomEndpointSection: View {
 
     private var customEndpointWarning: String? {
         if isGeminiCustomEndpoint {
-            return "Experimental. Auto uses 0-1000 coordinates for Gemini. Benson is tuned best for Claude Haiku 5.5."
+            return "Experimental. Auto uses 0-1000 coordinates for Gemini. Cue is tuned best for Claude Haiku 5.5."
         }
         let lowModel = appState.customModelID.lowercased()
         if !lowModel.contains("haiku-5-5") && !lowModel.contains("haiku-5.5") {
-            return "Experimental. Benson is tuned for Claude Haiku 5.5 (or use the OpenRouter provider)."
+            return "Experimental. Cue is tuned for Claude Haiku 5.5 (or use the OpenRouter provider)."
         }
         return nil
     }
@@ -83,7 +83,7 @@ struct CustomEndpointSection: View {
                         .accessibilityLabel("Base URL")
                 }
 
-                SettingsRow(title: "Model ID", detail: "Pick a vision model, because Benson sends screenshots.") {
+                SettingsRow(title: "Model ID", detail: "Pick a vision model, because Cue sends screenshots.") {
                     TextField("Model ID", text: $appState.customModelID, prompt: Text("qwen3.5:9b"))
                         .textFieldStyle(.roundedBorder)
                         .labelsHidden()
@@ -131,7 +131,7 @@ struct CustomEndpointSection: View {
                                         appState.customModelID = model
                                         endpointStatusNote = "Selected model: \(model)"
                                     }
-                                    .help("Benson sends screenshots, so pick a vision model (for example Qwen-VL, GLM-4V or Pixtral).")
+                                    .help("Cue sends screenshots, so pick a vision model (for example Qwen-VL, GLM-4V or Pixtral).")
                                     .buttonStyle(.bordered)
                                     .controlSize(.small)
                                     .tint(model == appState.customModelID ? Color.accentColor : nil)
@@ -191,7 +191,7 @@ struct CustomEndpointSection: View {
     /// LM Studio, MLX servers and oMLX. Probes the Base URL the user set; with none set (or the
     /// untouched OpenRouter default) it looks for Ollama on localhost:11434, as "Detect Ollama" did.
     /// The saved Custom key follows the chat client's rule (`shouldAttachBearerKey`) and is never
-    /// sent to the Ollama fallback, a server the user did not point Benson at.
+    /// sent to the Ollama fallback, a server the user did not point Cue at.
     private func detectEndpointModels() {
         guard !isDetectingModels else { return }
         isDetectingModels = true
@@ -244,7 +244,7 @@ struct CustomEndpointSection: View {
                 if let first = ids.first {
                     let currentModel = appState.customModelID.trimmingCharacters(in: .whitespacesAndNewlines)
                     if target.isFallback {
-                        // "Detect Ollama" found one: point Benson at it, so URL and model match.
+                        // "Detect Ollama" found one: point Cue at it, so URL and model match.
                         appState.customBaseURL = probeBase
                         if !ids.contains(currentModel) { appState.customModelID = first }
                     } else if currentModel.isEmpty {

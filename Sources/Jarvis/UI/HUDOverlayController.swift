@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// Fully non-activating, click-through overlay panel so Benson's transparent HUD canvas never steals focus.
+/// Fully non-activating, click-through overlay panel so Cue's transparent HUD canvas never steals focus.
 private final class HUDPassthroughPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -341,7 +341,7 @@ public final class HUDOverlayController {
         style.lineSpacing = 2.5
         style.lineBreakMode = .byWordWrapping
 
-        let font = NSFont.systemFont(ofSize: 13.8, weight: .medium)
+        let font = CueTheme.nsBodyFont(size: 13.5, weight: .medium)
         let attr = NSAttributedString(string: measuredText, attributes: [.font: font, .paragraphStyle: style])
         let height = ceil(attr.boundingRect(with: constraint, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height)
         return height > maxBodyHeight
@@ -356,15 +356,15 @@ public final class HUDOverlayController {
         hasAction: Bool = false
     ) -> CGSize {
         let measuredText = plainTextForMeasurement(text)
-        guard !measuredText.isEmpty else { return CGSize(width: maxCardWidth, height: 40) }
+        guard !measuredText.isEmpty else { return CGSize(width: maxCardWidth, height: 48) }
         let isCompactSingleLine = measuredText.count <= 44 && !measuredText.contains("\n") && !hasAction
-        let hPad: CGFloat = isCompactSingleLine ? 28 : 32
-        let vPad: CGFloat = isCompactSingleLine ? 17 : 24
+        let hPad: CGFloat = (isCompactSingleLine ? 28 : 32) + 34 + CueTheme.Metrics.shadowOffset
+        let vPad: CGFloat = (isCompactSingleLine ? 18 : 24) + CueTheme.Metrics.shadowOffset
         let innerWidth = max(1, maxCardWidth - hPad)
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 2.5
         style.lineBreakMode = .byWordWrapping
-        let font = NSFont.systemFont(ofSize: 13.8, weight: .medium)
+        let font = CueTheme.nsBodyFont(size: 13.5, weight: .medium)
         let attr = NSAttributedString(string: measuredText, attributes: [.font: font, .paragraphStyle: style])
         let rect = attr.boundingRect(
             with: CGSize(width: innerWidth, height: .greatestFiniteMagnitude),
@@ -372,9 +372,9 @@ public final class HUDOverlayController {
             context: nil
         )
         let bodyH = min(maxBodyHeight, ceil(rect.height))
-        let extraActionH: CGFloat = hasAction ? 28 : 0
+        let extraActionH: CGFloat = hasAction ? 32 : 0
         let w = maxCardWidth
-        let h = min(replyMaxCardHeight, max(34, bodyH + vPad + extraActionH))
+        let h = min(replyMaxCardHeight, max(44, bodyH + vPad + extraActionH))
         return CGSize(width: w, height: h)
     }
 
@@ -608,7 +608,7 @@ public final class HUDOverlayController {
                 lockedReplyBaseText = ""
             } else if replyHideTask == nil {
                 replyHideTask = Task { @MainActor [weak self] in
-                    try? await Task.sleep(nanoseconds: 280_000_000)
+                    try? await Task.sleep(nanoseconds: 220_000_000)
                     guard !Task.isCancelled, let self, let state = self.boundAppState else { return }
                     self.replyHideTask = nil
                     let stillHasReply = (state.questionOnScreen == nil) && !(state.replyCardText?.isEmpty ?? true)
@@ -841,9 +841,9 @@ public final class HUDOverlayController {
                     entry.panel.orderFrontRegardless()
                 }
             } else if entry.panel.isVisible && hideTasks[idx] == nil {
-                // Allow spring fade-out transition (~320 ms) to finish cleanly before releasing VRAM backing store
+                // Allow CueMotion exit transition (≤ 0.25 s) to finish cleanly before releasing VRAM backing store
                 hideTasks[idx] = Task { @MainActor [weak self] in
-                    try? await Task.sleep(nanoseconds: 360_000_000)
+                    try? await Task.sleep(nanoseconds: 250_000_000)
                     guard !Task.isCancelled, let self, idx < self.panels.count, let state = self.boundAppState else {
                         return
                     }
@@ -865,12 +865,18 @@ public final class HUDOverlayController {
     }
 }
 
-/// High-contrast `[1] [2] [3]` numbered disambiguation and on-demand element hint badges.
+/// High-contrast `[1] [2] [3]` Aere Scribble numbered disambiguation and on-demand element hint badges.
 private struct HUDElementHintsLayerView: View {
     @ObservedObject var hintSession: ElementHintSession
     let cgScreenFrame: CGRect
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let accent = CueTheme.Swatches.accent.color(dark: dark)
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let card = CueTheme.Swatches.card.color(dark: dark)
+
         let localHints = hintSession.activeHints.filter {
             cgScreenFrame.insetBy(dx: -40, dy: -40).intersects($0.rect)
         }
@@ -885,26 +891,42 @@ private struct HUDElementHintsLayerView: View {
                     )
                     let badgeX = min(max(localRect.minX + 12, 16), max(16, cgScreenFrame.width - 20))
                     let badgeY = min(max(localRect.minY + 10, 16), max(16, cgScreenFrame.height - 20))
+                    let boxSeed = CueTheme.seed(for: "hint.box.\(hint.number)")
+                    let badgeShape = CueWobblyRect(
+                        cornerRadius: 6,
+                        wobble: CueTheme.Metrics.toggleWobble,
+                        seed: boxSeed,
+                        anchored: true
+                    )
                     ZStack {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(Color.yellow.opacity(0.85), lineWidth: 1.5)
-                            .frame(width: localRect.width + 4, height: localRect.height + 4)
-                            .position(x: localRect.midX, y: localRect.midY)
+                        CueWobblyRect(
+                            cornerRadius: 6,
+                            wobble: CueTheme.Metrics.inputWobble,
+                            seed: boxSeed &+ 3,
+                            anchored: true
+                        )
+                        .stroke(accent, style: StrokeStyle(lineWidth: CueTheme.Metrics.line, lineCap: .round, lineJoin: .round))
+                        .frame(width: localRect.width + 4, height: localRect.height + 4)
+                        .position(x: localRect.midX, y: localRect.midY)
 
                         Text("\(hint.number)")
-                            .font(.system(size: 12, weight: .heavy, design: .rounded))
-                            .foregroundStyle(Color.black)
+                            .font(CueTheme.monoFont(size: 11.5, weight: .bold))
+                            .foregroundStyle(ink)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color(red: 1.0, green: 0.85, blue: 0.22))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .stroke(Color.black.opacity(0.85), lineWidth: 1.2)
+                            .background {
+                                ZStack {
+                                    CueCheckerShadow(
+                                        cornerRadius: 6,
+                                        offset: CueTheme.Metrics.toggleShadowOffset,
+                                        seed: boxSeed
                                     )
-                            )
-                            .shadow(color: Color.black.opacity(0.45), radius: 4, y: 2)
+                                    .padding(.trailing, -CueTheme.Metrics.toggleShadowOffset)
+                                    .padding(.bottom, -CueTheme.Metrics.toggleShadowOffset)
+                                    badgeShape.fill(card)
+                                    badgeShape.stroke(ink, lineWidth: 1.5)
+                                }
+                            }
                             .position(x: badgeX, y: badgeY)
                     }
                 }
@@ -930,15 +952,21 @@ private struct HUDCursorLayerView: View {
     }
 }
 
-/// C10: Dedicated Guide Mode subview observing ONLY `GuideModeController` so pulsing step rings never redraw other layers.
+/// C10: Dedicated Guide Mode subview observing ONLY `GuideModeController` with Aere Scribble ink & cursor-red accent.
 private struct HUDGuideStepLayerView: View {
     @ObservedObject var guideController: GuideModeController
     let cgScreenFrame: CGRect
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
 
     var body: some View {
         if let step = guideController.currentStep,
            cgScreenFrame.insetBy(dx: -80, dy: -80).contains(step.center) {
+            let dark = colorScheme == .dark
+            let accent = CueTheme.Swatches.accent.color(dark: dark)
+            let ink = CueTheme.Swatches.ink.color(dark: dark)
+            let card = CueTheme.Swatches.card.color(dark: dark)
             let localRect = CGRect(
                 x: step.rect.minX - cgScreenFrame.minX,
                 y: step.rect.minY - cgScreenFrame.minY,
@@ -947,41 +975,58 @@ private struct HUDGuideStepLayerView: View {
             )
             let ringW = localRect.width + 18
             let ringH = localRect.height + 16
-            let skyBlue = Color(red: 0.39, green: 0.70, blue: 1.0)
             let badgeAbove = localRect.minY > 96
             let badgeY = badgeAbove ? max(38, localRect.minY - 46) : min(cgScreenFrame.height - 46, localRect.maxY + 46)
             let arrowStart = CGPoint(x: localRect.midX, y: badgeAbove ? (badgeY + 18) : (badgeY - 18))
             let arrowEnd = CGPoint(x: localRect.midX, y: badgeAbove ? (localRect.minY - 8) : (localRect.maxY + 8))
+            let badgeSeed = CueTheme.seed(for: "guide.badge.\(step.id.uuidString)")
+            let badgeShape = CueWobblyRect(
+                cornerRadius: CueTheme.Metrics.compactCornerRadius,
+                wobble: CueTheme.Metrics.buttonWobble,
+                seed: badgeSeed,
+                anchored: true
+            )
 
             ZStack {
-                // A ring in ink, pulsing
+                // Hand-drawn cursor-red ring
                 InkCircleShape(id: step.id)
-                    .fill(skyBlue.opacity(pulse ? 0.55 : 0.95))
+                    .fill(accent.opacity(pulse ? 0.68 : 1.0))
                     .frame(width: ringW, height: ringH)
-                    .scaleEffect(pulse ? 1.08 : 0.99)
+                    .scaleEffect(pulse && !reduceMotion ? 1.05 : 0.99)
                     .position(x: localRect.midX, y: localRect.midY)
 
-                // Crisp directional arrow into the target
+                // Directional ink arrow into the target
                 InkArrowShape(start: arrowStart, end: arrowEnd, id: step.id)
-                    .fill(skyBlue)
+                    .fill(accent)
 
-                // Pure-black floating step badge ("1/N · <label>")
-                HStack(spacing: 7) {
+                // Crisp Scribble floating step badge ("1/N · <label>")
+                HStack(spacing: 6) {
                     Text(guideController.stepProgressLabel)
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(skyBlue)
+                        .font(CueTheme.monoFont(size: 11.5, weight: .bold))
+                        .foregroundStyle(accent)
                     Text("·")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color.white.opacity(0.45))
+                        .font(CueTheme.bodyFont(size: 12, weight: .bold))
+                        .foregroundStyle(CueTheme.Swatches.inkFaint.color(dark: dark))
                     Text(step.label)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color.white)
+                        .font(CueTheme.bodyFont(size: 12.5, weight: .semibold))
+                        .foregroundStyle(ink)
                         .lineLimit(2)
                 }
-                .padding(.horizontal, 13)
-                .padding(.vertical, 7)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black))
-                .shadow(color: Color.black.opacity(0.32), radius: 12, y: 4)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background {
+                    ZStack {
+                        CueCheckerShadow(
+                            cornerRadius: CueTheme.Metrics.compactCornerRadius,
+                            offset: CueTheme.Metrics.compactShadowOffset,
+                            seed: badgeSeed
+                        )
+                        .padding(.trailing, -CueTheme.Metrics.compactShadowOffset)
+                        .padding(.bottom, -CueTheme.Metrics.compactShadowOffset)
+                        badgeShape.fill(card)
+                        badgeShape.stroke(ink, style: StrokeStyle(lineWidth: CueTheme.Metrics.line, lineCap: .round, lineJoin: .round))
+                    }
+                }
                 .position(
                     x: min(max(localRect.midX, 130), max(130, cgScreenFrame.width - 130)),
                     y: badgeY
@@ -989,13 +1034,15 @@ private struct HUDGuideStepLayerView: View {
             }
             .onAppear {
                 pulse = false
-                withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: true)) {
+                guard !reduceMotion else { return }
+                withAnimation(CueMotion.softStart(duration: CueMotion.Timing.cap).repeatForever(autoreverses: true)) {
                     pulse = true
                 }
             }
             .onChange(of: guideController.currentStepIndex) { _, _ in
                 pulse = false
-                withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: true)) {
+                guard !reduceMotion else { return }
+                withAnimation(CueMotion.fastStart(duration: CueMotion.Timing.cap).repeatForever(autoreverses: true)) {
                     pulse = true
                 }
             }
@@ -1003,50 +1050,79 @@ private struct HUDGuideStepLayerView: View {
     }
 }
 
-/// C11a: Pulsing amber spotlight bounding box drawn directly over the screen target awaiting user confirmation.
+/// C11a: Crisp Aere Scribble cursor-red spotlight bounding box drawn over the screen target awaiting user confirmation.
 private struct PreFlightSpotlightBoxView: View {
     let localRect: CGRect
     let summary: String
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
 
     var body: some View {
-        let amber = Color(red: 1.0, green: 0.70, blue: 0.25)
+        let dark = colorScheme == .dark
+        let accent = CueTheme.Swatches.accent.color(dark: dark)
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let card = CueTheme.Swatches.card.color(dark: dark)
         let boxRect = CGRect(
             x: localRect.minX - 6,
             y: localRect.minY - 6,
             width: max(36, localRect.width + 12),
             height: max(28, localRect.height + 12)
         )
+        let seed = CueTheme.seed(for: "preflight.\(summary)")
+        let frameShape = CueWobblyRect(
+            cornerRadius: CueTheme.Metrics.compactCornerRadius,
+            wobble: CueTheme.Metrics.cardWobble,
+            seed: seed,
+            anchored: true
+        )
+        let pillShape = CueWobblyRect(
+            cornerRadius: CueTheme.Metrics.inputCornerRadius,
+            wobble: CueTheme.Metrics.buttonWobble,
+            seed: seed &+ 5,
+            anchored: true
+        )
         ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(amber.opacity(pulse ? 0.14 : 0.06))
+            frameShape
+                .fill(accent.opacity(pulse ? 0.12 : 0.05))
                 .frame(width: boxRect.width, height: boxRect.height)
                 .position(x: boxRect.midX, y: boxRect.midY)
 
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(amber.opacity(pulse ? 0.98 : 0.62), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+            frameShape
+                .stroke(accent.opacity(pulse ? 1.0 : 0.72), style: StrokeStyle(lineWidth: CueTheme.Metrics.marker, lineCap: .round, lineJoin: .round))
                 .frame(width: boxRect.width, height: boxRect.height)
-                .scaleEffect(pulse ? 1.02 : 0.995)
-                .shadow(color: amber.opacity(0.45), radius: 10)
+                .scaleEffect(pulse && !reduceMotion ? 1.015 : 0.995)
                 .position(x: boxRect.midX, y: boxRect.midY)
 
             HStack(spacing: 6) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 10.5, weight: .bold))
-                    .foregroundStyle(amber)
+                Circle()
+                    .fill(accent)
+                    .frame(width: 6, height: 6)
                 Text(summary)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(amber)
+                    .font(CueTheme.bodyFont(size: 11.5, weight: .semibold))
+                    .foregroundStyle(ink)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5.5)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black))
-            .shadow(color: Color.black.opacity(0.32), radius: 10, y: 4)
-            .position(x: boxRect.midX, y: max(34, boxRect.minY - 18))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background {
+                ZStack {
+                    CueCheckerShadow(
+                        cornerRadius: CueTheme.Metrics.inputCornerRadius,
+                        offset: CueTheme.Metrics.compactShadowOffset,
+                        seed: seed &+ 5
+                    )
+                    .padding(.trailing, -CueTheme.Metrics.compactShadowOffset)
+                    .padding(.bottom, -CueTheme.Metrics.compactShadowOffset)
+                    pillShape.fill(card)
+                    pillShape.stroke(ink, lineWidth: CueTheme.Metrics.line)
+                }
+            }
+            .position(x: boxRect.midX, y: max(34, boxRect.minY - 20))
         }
         .onAppear {
-            withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
+            guard !reduceMotion else { return }
+            withAnimation(CueMotion.softStart(duration: CueMotion.Timing.cap).repeatForever(autoreverses: true)) {
                 pulse = true
             }
         }
@@ -1126,7 +1202,7 @@ public struct HUDCanvasView: View {
             // Layer 1: ink drawings on this display
             InkPageView(page: inkPages.page(for: localDrawings, in: cgScreenFrame, notchHeight: notchHeight))
             .animation(
-                NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeOut(duration: 0.28),
+                CueMotion.prefersReduceMotion ? nil : CueMotion.fastStart(duration: CueMotion.Timing.panel),
                 value: localDrawings.map(\.id)
             )
 
@@ -1576,7 +1652,10 @@ private struct HUDReplyPanelView: View {
         }
         .frame(maxWidth: maxCardWidth, alignment: .center)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: appState.replyCardText != nil)
+        .animation(
+            CueMotion.prefersReduceMotion ? CueMotion.reduceMotionFade : CueMotion.fastStart(duration: CueMotion.Timing.overlayIn),
+            value: appState.replyCardText != nil
+        )
     }
 }
 
@@ -1653,9 +1732,8 @@ final class ReplyTextRenderCache {
     }
 }
 
-/// Adaptive Skydive rounded reply card with smooth ~200 chars/sec typewriter reveal:
-/// - Light backgrounds: pure-black card with crisp plain white text
-/// - Dark backgrounds / dark mode apps: crisp inverted white card with plain jet-black text
+/// Aere Scribble reply card with smooth ~200 chars/sec typewriter reveal,
+/// hard checkerboard offset shadow, and vertical `CueMark` (`.thinking` while streaming, `.happy` when done).
 struct TypewriterReplyCardView: View {
     private static let maxBodyHeight: CGFloat = 280
     /// The last lines fade out over this height, so a text ends this far above the edge.
@@ -1673,6 +1751,8 @@ struct TypewriterReplyCardView: View {
     /// Tests read faster.
     var timeToRead: (String) -> Double = { ReadingTime.seconds(for: $0) }
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var revealedCount: Int = 0
     @State private var lastFullText: String = ""
     @State private var isHovered: Bool = false
@@ -1688,32 +1768,20 @@ struct TypewriterReplyCardView: View {
     nonisolated static func width(for plain: String, notchWidth: CGFloat?, isMore: Bool) -> CGFloat {
         let wide = StatusPillController.compactBarWidth
         guard let notchWidth, notchWidth < wide, !isMore, !plain.contains("\n") else { return wide }
-        let words = (plain as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13.8, weight: .medium)]).width
-        return ceil(words) + 28 <= notchWidth ? notchWidth : wide
+        let words = (plain as NSString).size(withAttributes: [.font: CueTheme.nsBodyFont(size: 13.5, weight: .medium)]).width
+        return ceil(words) + 50 <= notchWidth ? notchWidth : wide
     }
 
     private var accentColor: Color {
-        useLightSurface
-            ? Color(red: 0.0, green: 0.42, blue: 0.85)
-            : Color(red: 0.39, green: 0.70, blue: 1.0)
+        CueTheme.Swatches.accent.color(dark: colorScheme == .dark)
     }
 
     private var bodyColor: Color {
-        useLightSurface
-            ? Color(red: 0.06, green: 0.07, blue: 0.09)
-            : Color.white
+        CueTheme.Swatches.ink.color(dark: colorScheme == .dark)
     }
 
     private var cardFill: Color {
-        useLightSurface
-            ? Color(red: 0.98, green: 0.98, blue: 0.99)
-            : Color.black
-    }
-
-    private var cardBorderColor: Color {
-        useLightSurface
-            ? Color.black.opacity(0.12)
-            : Color.white.opacity(0.08)
+        CueTheme.Swatches.card.color(dark: colorScheme == .dark)
     }
 
     private static func prefixAttributed(_ attr: AttributedString, count: Int) -> AttributedString {
@@ -1732,7 +1800,7 @@ struct TypewriterReplyCardView: View {
         if isStreaming {
             let shown = revealLimit.map { String(fullText.prefix($0)) } ?? fullText
             Text(shown)
-                .font(.system(size: 13.8, weight: .medium))
+                .font(CueTheme.bodyFont(size: 13.5, weight: .medium))
                 .lineSpacing(2.5)
                 .foregroundStyle(bodyColor)
                 .multilineTextAlignment(.leading)
@@ -1740,7 +1808,7 @@ struct TypewriterReplyCardView: View {
         } else {
             let shown = revealLimit.map { Self.prefixAttributed(fullAttr, count: $0) } ?? fullAttr
             Text(shown)
-                .font(.system(size: 13.8, weight: .medium))
+                .font(CueTheme.bodyFont(size: 13.5, weight: .medium))
                 .lineSpacing(2.5)
                 .foregroundStyle(bodyColor)
                 .multilineTextAlignment(.leading)
@@ -1754,8 +1822,7 @@ struct TypewriterReplyCardView: View {
         totalDisplayChars: Int
     ) -> some View {
         let activeLimit: Int? = (revealedCount < totalDisplayChars) ? max(1, revealedCount) : nil
-        // Measure tightly against the full text (hugging short replies snugly instead of stretching to 350pt)
-        // while revealing smoothly with zero horizontal jitter or word-wrap jumps.
+        // Measure tightly against the full text while revealing smoothly with zero horizontal jitter or word-wrap jumps.
         replyTextContent(
             fullAttr: fullAttr,
             revealLimit: nil
@@ -1779,14 +1846,12 @@ struct TypewriterReplyCardView: View {
         proxy.scrollTo("long-reply-text", anchor: .top)
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 50_000_000)
-            // The time that really went by: a busy Mac takes longer for a step, and the reader does not wait for it.
             let now = ProcessInfo.processInfo.systemUptime
             let step = now - lastStep
             lastStep = now
             if isHovered { continue }
             let room = longText.frame.height - Self.maxBodyHeight
             guard room > 0 else { continue }
-            // Between the last two places it is only on its way to the newer one.
             let place = -longText.frame.minY
             if elapsed > 1, place < before - 6 || place > setTo + 6 { return }
             elapsed += step
@@ -1800,6 +1865,8 @@ struct TypewriterReplyCardView: View {
     }
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
         let renderCache = ReplyTextRenderCache.shared
         let fullAttr = !isStreaming
             ? renderCache.markdown(fullText)
@@ -1808,90 +1875,99 @@ struct TypewriterReplyCardView: View {
         let plainForCompact = isStreaming ? fullText : renderCache.plainText(fullText)
         let hasAction = (actionLabel?.isEmpty == false) && onAction != nil
         let isCompactSingleLine = plainForCompact.count <= 44 && !plainForCompact.contains("\n")
-        let cornerRadius: CGFloat = (isCompactSingleLine && !hasAction) ? 20 : 18
         let needsScroll = renderCache.needsScroll(
             fullText,
-            maxCardWidth: StatusPillController.compactBarWidth,
+            maxCardWidth: StatusPillController.compactBarWidth - 36,
             maxBodyHeight: Self.maxBodyHeight
         )
+        let isReplyFinished = !isStreaming && revealedCount >= totalDisplayChars && totalDisplayChars > 0
+        let hoverChipShape = CueWobblyRect(
+            cornerRadius: CueTheme.Metrics.inputCornerRadius,
+            wobble: CueTheme.Metrics.toggleWobble,
+            seed: CueTheme.seed(for: "reply.hover"),
+            anchored: true
+        )
 
-        VStack(alignment: .leading, spacing: 8) {
-            if needsScroll {
-                ScrollViewReader { proxy in
-                    ScrollView(.vertical, showsIndicators: true) {
-                        VStack(alignment: .leading, spacing: 0) {
+        CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.shadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: (isCompactSingleLine && !hasAction) ? 10 : 12,
+            seed: CueTheme.seed(for: "reply.card")
+        ) {
+            HStack(alignment: isCompactSingleLine ? .center : .top, spacing: 8) {
+                CueMark(
+                    size: isCompactSingleLine ? 26 : 30,
+                    pose: isReplyFinished ? .happy : .thinking
+                )
+                .padding(.top, isCompactSingleLine ? 0 : 1)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    if needsScroll {
+                        ScrollViewReader { proxy in
+                            ScrollView(.vertical, showsIndicators: true) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    measuredTypewriterBlock(
+                                        fullAttr: fullAttr,
+                                        totalDisplayChars: totalDisplayChars
+                                    )
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .padding(.bottom, Self.fadeHeight)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("long-reply")) } action: { longText.frame = $0 }
+                                .id("long-reply-text")
+                            }
+                            .coordinateSpace(name: "long-reply")
+                            .frame(height: Self.maxBodyHeight)
+                            .mask(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .black, location: 0.0),
+                                        .init(color: .black, location: 1 - Self.fadeHeight / Self.maxBodyHeight),
+                                        .init(color: .clear, location: 1.0)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .task(id: replyNumber) { await scrollWhileRead(proxy) }
+                        }
+                    } else {
+                        HStack(alignment: .bottom, spacing: 6) {
                             measuredTypewriterBlock(
                                 fullAttr: fullAttr,
                                 totalDisplayChars: totalDisplayChars
                             )
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            if isStreaming {
+                                StreamingPulseDot(color: accentColor)
+                                    .padding(.bottom, 4)
+                            }
                         }
-                        .padding(.bottom, Self.fadeHeight)
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("long-reply")) } action: { longText.frame = $0 }
-                        .id("long-reply-text")
                     }
-                    .coordinateSpace(name: "long-reply")
-                    .frame(height: Self.maxBodyHeight)
-                    .mask(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .black, location: 0.0),
-                                .init(color: .black, location: 1 - Self.fadeHeight / Self.maxBodyHeight),
-                                .init(color: .clear, location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .task(id: replyNumber) { await scrollWhileRead(proxy) }
-                }
-            } else {
-                HStack(alignment: .bottom, spacing: 6) {
-                    measuredTypewriterBlock(
-                        fullAttr: fullAttr,
-                        totalDisplayChars: totalDisplayChars
-                    )
-                    .fixedSize(horizontal: false, vertical: true)
-                    if isStreaming {
-                        StreamingPulseDot(color: accentColor)
-                            .padding(.bottom, 4)
-                    }
-                }
-            }
 
-            if (isStreaming && needsScroll) || hasAction {
-                HStack(spacing: 8) {
-                    if let actionLabel, !actionLabel.isEmpty, let onAction {
-                        Button(action: onAction) {
-                            Text(actionLabel)
-                                .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(useLightSurface ? Color.white : Color(red: 0.06, green: 0.07, blue: 0.09))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 3.5)
-                                .background(accentColor, in: Capsule())
+                    if (isStreaming && needsScroll) || hasAction {
+                        HStack(spacing: 8) {
+                            if let actionLabel, !actionLabel.isEmpty, let onAction {
+                                Button(actionLabel, action: onAction)
+                                    .buttonStyle(CueScribbleButtonStyle(
+                                        variant: .primary,
+                                        isCompact: true,
+                                        seed: CueTheme.seed(for: "reply.action")
+                                    ))
+                            }
+                            if isStreaming && needsScroll {
+                                StreamingPulseDot(color: accentColor)
+                            }
                         }
-                        .buttonStyle(.plain)
-                    }
-                    if isStreaming && needsScroll {
-                        StreamingPulseDot(color: accentColor)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, (isCompactSingleLine && !hasAction) ? 14 : 16)
-        .padding(.vertical, (isCompactSingleLine && !hasAction) ? 8.5 : 12)
-        .background(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(cardFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(cardBorderColor, lineWidth: 0.85)
-                )
-        )
         .overlay(alignment: .topTrailing) {
             if isHovered {
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     Button {
                         NSPasteboard.general.clearContents()
                         _ = NSPasteboard.general.setString(fullText, forType: .string)
@@ -1905,13 +1981,8 @@ struct TypewriterReplyCardView: View {
                     } label: {
                         Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(didCopy ? Color(red: 0.36, green: 0.88, blue: 0.54) : bodyColor.opacity(0.84))
-                            .frame(width: 22, height: 22)
-                            .background(
-                                Circle().fill(useLightSurface ? Color.black.opacity(0.08) : Color.white.opacity(0.14))
-                            )
-                            // 28×28 hit target per HIG Accessibility (macOS default); visual stays 22 pt.
-                            .frame(width: 28, height: 28)
+                            .foregroundStyle(didCopy ? accentColor : ink)
+                            .frame(width: 24, height: 24)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -1921,37 +1992,29 @@ struct TypewriterReplyCardView: View {
                         Button(action: onDismiss) {
                             Image(systemName: "xmark")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(bodyColor.opacity(0.84))
-                                .frame(width: 22, height: 22)
-                                .background(
-                                    Circle().fill(useLightSurface ? Color.black.opacity(0.08) : Color.white.opacity(0.14))
-                                )
-                                // 28×28 hit target per HIG Accessibility (macOS default); visual stays 22 pt.
-                                .frame(width: 28, height: 28)
+                                .foregroundStyle(ink)
+                                .frame(width: 24, height: 24)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help("Dismiss")
                     }
                 }
-                .padding(3)
-                .background(
-                    Capsule()
-                        .fill(cardFill.opacity(0.92))
-                        .overlay(Capsule().strokeBorder(cardBorderColor, lineWidth: 0.6))
-                )
-                .padding(6)
-                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background {
+                    hoverChipShape.fill(cardFill)
+                    hoverChipShape.stroke(ink, lineWidth: CueTheme.Metrics.hairline)
+                }
+                .padding(.top, 6)
+                .padding(.trailing, 10)
+                .transition(.opacity.combined(with: .scale(scale: 0.94)))
             }
         }
         .frame(width: Self.width(for: plainForCompact, notchWidth: notchWidth, isMore: isStreaming || hasAction))
-        // Soft shadow that follows the card's rounded shape and fades out well inside the reply
-        // window's 36 pt margin, so it is never cut off into a straight edge.
-        .shadow(color: Color.black.opacity(useLightSurface ? 0.42 : 0.32), radius: 10, y: 4)
-        .animation(.easeInOut(duration: 0.2), value: useLightSurface)
         .frame(width: StatusPillController.compactBarWidth)
         .onHover { hovering in
-            withAnimation(.easeInOut(duration: 0.14)) {
+            withAnimation(reduceMotion ? CueMotion.reduceMotionFade : CueMotion.fastStart(duration: CueMotion.Timing.barIn)) {
                 isHovered = hovering
             }
             onHoverChanged?(hovering)
@@ -1976,14 +2039,10 @@ struct TypewriterReplyCardView: View {
                 didCopy = false
                 replyNumber += 1
             }
-            // Reduce Motion: show the whole reply at once instead of the typewriter reveal.
-            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            if CueMotion.prefersReduceMotion {
                 revealedCount = total
                 return
             }
-            // New reply starts with first 2 chars; streaming updates and finalization smoothly
-            // continue from the current reveal point at ~200 chars/sec with zero jump, also on a busy Mac
-            // whose steps take longer.
             if !isContinuation {
                 revealedCount = min(total, 2)
             } else {
@@ -2005,51 +2064,111 @@ private final class LongTextPlace {
     var frame = CGRect.zero
 }
 
-// MARK: - Zero-Lag Lockstep Custom Jarvis Cursor
+// MARK: - Cursor v2 ("Cue Companion") Lockstep AI Cursor
 
 private struct LockstepJarvisCursorView: View {
     let clickTick: Int
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulseScale: CGFloat = 0.25
     @State private var pulseOpacity: Double = 0.0
     @State private var pressScale: CGFloat = 1.0
+    @State private var isClickActive: Bool = false
     @State private var pressResetTask: Task<Void, Never>?
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let card = CueTheme.Swatches.card.color(dark: dark)
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let accent = CueTheme.Swatches.accent.color(dark: dark)
+        let arrowSeed = CueTheme.seed(for: "cue.cursor.arrow")
+        let ringSeed = CueTheme.seed(for: "cue.cursor.ring")
+        let pillSeed = CueTheme.seed(for: "cue.cursor.pill")
+        let pillShape = CueWobblyRect(
+            cornerRadius: 9,
+            wobble: CueTheme.Metrics.toggleWobble,
+            seed: pillSeed,
+            anchored: true
+        )
+
         ZStack(alignment: .topLeading) {
-            // Luminous sky-blue aura hugging the pointer
-            Circle()
-                .fill(Color(red: 0.28, green: 0.78, blue: 1.0).opacity(0.32))
-                .frame(width: 30, height: 30)
-                .blur(radius: 7)
-                .offset(x: -6, y: -4)
-
-            // Crisp click ripple centered directly at the pointer tip (0, 0)
-            Circle()
-                .stroke(Color(red: 0.36, green: 0.82, blue: 1.0).opacity(pulseOpacity), lineWidth: 2.2)
-                .frame(width: 30, height: 30)
-                .scaleEffect(pulseScale)
-                .offset(x: -15, y: -15)
-
-            // Custom luminous azure-blue Skydive-style pointer with razor-sharp white outline
-            ZStack {
-                SkydiveCursorArrowShape()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.34, green: 0.80, blue: 1.0),
-                                Color(red: 0.14, green: 0.52, blue: 0.98)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                SkydiveCursorArrowShape()
-                    .stroke(Color.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+            // Cursor-red hand-drawn click ring / marker-loop ripple centered at pointer tip (0, 0)
+            Canvas { ctx, size in
+                let loopRect = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
+                let loopPath = CueScribblePen.loop(around: loopRect, wobble: 0.85, seed: ringSeed)
+                ctx.stroke(
+                    Path(loopPath),
+                    with: .color(accent.opacity(pulseOpacity)),
+                    style: StrokeStyle(lineWidth: CueTheme.Metrics.marker, lineCap: .round, lineJoin: .round)
+                )
             }
-            .frame(width: 21, height: 26)
+            .frame(width: 34, height: 34)
+            .scaleEffect(pulseScale)
+            .offset(x: -17, y: -17)
+            .allowsHitTesting(false)
+
+            // Hand-drawn wobbly Scribble pointer arrow with hard 50% checkerboard offset shadow
+            ZStack {
+                // Hard checker offset shadow (+3, +3)
+                Canvas { ctx, size in
+                    let arrowPath = ScribbleCursorArrowShape(seed: arrowSeed).path(in: CGRect(origin: .zero, size: size))
+                    let cell: CGFloat = CueTheme.Metrics.checkerCell
+                    ctx.clip(to: arrowPath)
+                    let cols = Int(ceil(size.width / cell))
+                    let rows = Int(ceil(size.height / cell))
+                    for row in 0..<rows {
+                        let y = CGFloat(row) * cell
+                        for col in stride(from: row & 1, to: cols, by: 2) {
+                            let x = CGFloat(col) * cell
+                            ctx.fill(Path(CGRect(x: x, y: y, width: cell, height: cell)), with: .color(ink))
+                        }
+                    }
+                }
+                .frame(width: 22, height: 27)
+                .offset(x: 3, y: 3)
+
+                ScribbleCursorArrowShape(seed: arrowSeed)
+                    .fill(card)
+                ScribbleCursorArrowShape(seed: arrowSeed)
+                    .stroke(ink, style: StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round))
+            }
+            .frame(width: 22, height: 27)
             .scaleEffect(pressScale, anchor: .topLeading)
-            .shadow(color: Color.black.opacity(0.42), radius: 5, y: 2)
+
+            // Cursor v2 ("Cue Companion"): Scribble pill badge + mini vertical Cue peeking beside the pill
+            ZStack(alignment: .topTrailing) {
+                CueMark(size: 20, pose: isClickActive ? .acting : .thinking)
+                    .offset(x: -6, y: -13)
+
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 5.5, height: 5.5)
+                    Text(isClickActive ? "Cue · Clicking…" : "Cue · Working")
+                        .font(CueTheme.bodyFont(size: 11, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background {
+                    ZStack {
+                        CueCheckerShadow(
+                            cornerRadius: 9,
+                            offset: CueTheme.Metrics.toggleShadowOffset,
+                            seed: pillSeed
+                        )
+                        .padding(.trailing, -CueTheme.Metrics.toggleShadowOffset)
+                        .padding(.bottom, -CueTheme.Metrics.toggleShadowOffset)
+                        pillShape.fill(card)
+                        pillShape.stroke(ink, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    }
+                }
+            }
+            .offset(x: 20, y: 20)
+            .allowsHitTesting(false)
         }
         .frame(width: 1, height: 1, alignment: .topLeading)
         .onChange(of: clickTick) { _, _ in
@@ -2065,39 +2184,57 @@ private struct LockstepJarvisCursorView: View {
     }
 
     private func fireClickRipple() {
-        pulseScale = 0.20
-        pulseOpacity = 0.90
-        withAnimation(.easeOut(duration: 0.34)) {
-            pulseScale = 1.40
+        isClickActive = true
+        pulseScale = 0.25
+        pulseOpacity = 0.96
+        withAnimation(reduceMotion ? CueMotion.reduceMotionFade : CueMotion.fastStart(duration: CueMotion.Timing.cap)) {
+            pulseScale = 1.32
             pulseOpacity = 0.0
         }
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         pressResetTask?.cancel()
-        withAnimation(.easeOut(duration: 0.045)) {
-            pressScale = 0.90
+        if !reduceMotion {
+            withAnimation(CueMotion.fastStart(duration: CueMotion.Timing.quickExit)) {
+                pressScale = 0.90
+            }
         }
         pressResetTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 90_000_000)
+            try? await Task.sleep(nanoseconds: 140_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.09)) {
-                pressScale = 1.0
+            if !reduceMotion {
+                withAnimation(CueMotion.fastStart(duration: CueMotion.Timing.barIn)) {
+                    pressScale = 1.0
+                }
             }
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            guard !Task.isCancelled else { return }
+            isClickActive = false
         }
     }
 }
 
-private struct SkydiveCursorArrowShape: Shape {
+private struct ScribbleCursorArrowShape: Shape {
+    let seed: UInt64
+
     func path(in rect: CGRect) -> Path {
         let sx = rect.width / 20.0
         let sy = rect.height / 25.0
+        let vertices: [CGPoint] = [
+            CGPoint(x: 0.6 * sx, y: 0.6 * sy),
+            CGPoint(x: 0.6 * sx, y: 20.2 * sy),
+            CGPoint(x: 5.7 * sx, y: 15.4 * sy),
+            CGPoint(x: 9.3 * sx, y: 23.2 * sy),
+            CGPoint(x: 12.2 * sx, y: 21.8 * sy),
+            CGPoint(x: 8.6 * sx, y: 14.0 * sy),
+            CGPoint(x: 15.6 * sx, y: 14.0 * sy),
+        ]
         var p = Path()
-        p.move(to: CGPoint(x: 0.5 * sx, y: 0.5 * sy))
-        p.addLine(to: CGPoint(x: 0.5 * sx, y: 20.0 * sy))
-        p.addLine(to: CGPoint(x: 5.6 * sx, y: 15.2 * sy))
-        p.addLine(to: CGPoint(x: 9.2 * sx, y: 23.2 * sy))
-        p.addLine(to: CGPoint(x: 12.2 * sx, y: 21.8 * sy))
-        p.addLine(to: CGPoint(x: 8.6 * sx, y: 14.0 * sy))
-        p.addLine(to: CGPoint(x: 15.4 * sx, y: 14.0 * sy))
+        for i in 0..<vertices.count {
+            let a = vertices[i]
+            let b = vertices[(i + 1) % vertices.count]
+            let pts = CueScribblePen.linePoints(from: a, to: b, wobble: 0.35, seed: seed &+ UInt64(i) &* 31, step: 6)
+            if i == 0, let first = pts.first { p.move(to: first) }
+            for pt in pts.dropFirst() { p.addLine(to: pt) }
+        }
         p.closeSubpath()
         return p
     }

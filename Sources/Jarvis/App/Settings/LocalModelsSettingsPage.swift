@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The models Benson downloads to this Mac, with their size on disk and a download or delete button: the voice
+/// The models Cue downloads to this Mac, with their size on disk and a download or delete button: the voice
 /// pack (speech recognition and speech detection, one row), Voice ID and echo cancellation. The local click
 /// model is under Show advanced. Earlybird and smart turn detection are built in.
 struct LocalModelsSettingsPage: View {

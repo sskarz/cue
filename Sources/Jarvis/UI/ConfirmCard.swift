@@ -8,14 +8,14 @@ struct ConfirmCopy: Equatable {
     var message: String
     /// The text of a message, or what a dialog says.
     var detail: String
-    /// What Benson says out loud. For a message it is always the same question, without any of the words that send it: the
+    /// What Cue says out loud. For a message it is always the same question, without any of the words that send it: the
     /// microphone may hear it.
     var spoken: String
     var allow = "Allow"
     var deny = "Deny"
     /// A message that is typed and waits: any answer will do.
     var isMessage: Bool
-    /// An ordinary message: Benson just asks, in its own words, and there is no card with Allow and Deny.
+    /// An ordinary message: Cue just asks, in its own words, and there is no card with Allow and Deny.
     var isLight = false
 
     static let messageQuestion = "How does that look?"
@@ -88,8 +88,8 @@ struct ConfirmCopy: Equatable {
             let words = lead + first
             return Question(text: words.prefix(1).uppercased() + words.dropFirst() + "?", said: first)
         }
-        if low == "run applescript action" { return doing("Let Benson do this on your Mac?") }
-        if low == "run browser script" { return doing("Let Benson work on this page?") }
+        if low == "run applescript action" { return doing("Let Cue do this on your Mac?") }
+        if low == "run browser script" { return doing("Let Cue work on this page?") }
         if low == "watch screen" { return Question(text: "Keep watching your screen?", showsDetail: true) }
         if low == "schedule a reminder" { return Question(text: "Set this reminder?", showsDetail: true) }
         if low == "search contacts" { return Question(text: "Search your contacts?") }
@@ -97,16 +97,16 @@ struct ConfirmCopy: Equatable {
         if hasPreview, low.hasPrefix("run "), !low.hasPrefix("run shortcut"), let colon = summary.firstIndex(of: ":") {
             // "Run Terminal input", "Run in python", or a command that no window shows.
             let place = summary[..<colon].dropFirst("run ".count)
-            if let app = place.range(of: " input").map({ place[..<$0.lowerBound] }) { return doing("Run what Benson types in \(app)?") }
-            if place.lowercased().hasPrefix("in ") { return Question(text: "Run what Benson types in \(place.dropFirst(3))?") }
-            return doing("Let Benson do this on your Mac?")
+            if let app = place.range(of: " input").map({ place[..<$0.lowerBound] }) { return doing("Run what Cue types in \(app)?") }
+            if place.lowercased().hasPrefix("in ") { return Question(text: "Run what Cue types in \(place.dropFirst(3))?") }
+            return doing("Let Cue do this on your Mac?")
         }
         if hasPreview, let tail = rest("open "), let end = tail.range(of: " and run:") {
             return doing("Open \(tail[..<end.lowerBound]) and start something there?", before: "open \(tail[..<end.lowerBound]) and ")
         }
         if hasPreview, rest("schedule:") != nil { return Question(text: "Do this later, by itself?", showsDetail: true) }
         if hasPreview, let tail = rest("type into "), let colon = tail.firstIndex(of: ":") {
-            return Question(text: "Let Benson type into \(tail[..<colon])?")
+            return Question(text: "Let Cue type into \(tail[..<colon])?")
         }
         if hasPreview, let tail = rest("send to "), let colon = tail.firstIndex(of: ":") {
             return Question(text: "Send this to \(tail[..<colon])?", showsDetail: true)
@@ -149,18 +149,18 @@ struct ConfirmCopy: Equatable {
         (["agrees to a dialog"], "That is what the window says. You may not be able to take it back."),
         (["url data exfiltration"], "This link may carry your information to another site."),
         (["encoded-looking subdomain"], "This link looks suspicious, and you didn’t ask for it."),
-        (["unrequested", "did not ask for"], "You didn’t ask for this site. It came up while Benson was reading a page."),
+        (["unrequested", "did not ask for"], "You didn’t ask for this site. It came up while Cue was reading a page."),
         (["cookies/storage"], "It can read or send information from this page."),
-        (["private-network"], "This address may be on your own network. It came up while Benson was reading a page."),
+        (["private-network"], "This address may be on your own network. It came up while Cue was reading a page."),
         (["after web", "web-tainted", "after viewing", "after reading web", "web or message content"],
-         "Benson was just reading a page or message, so it’s checking that this is really what you want."),
+         "Cue was just reading a page or message, so it’s checking that this is really what you want."),
         (["irreversible delete"], "This can’t be undone."),
         (["to trash"], "You can still get it back from the Trash."),
         (["moving or renaming"], "This moves or renames a file on your computer."),
         (["apple shortcut"], "A shortcut can do anything it was built to do."),
-        (["mcp tool"], "This uses a tool outside Benson."),
-        (["run later by itself"], "Benson will run it later without asking again."),
-        (["follow-up command"], "When it sees what you described, Benson will act on it."),
+        (["mcp tool"], "This uses a tool outside Cue."),
+        (["run later by itself"], "Cue will run it later without asking again."),
+        (["follow-up command"], "When it sees what you described, Cue will act on it."),
         (["ui action", "menu item"], "This might send, delete or pay for something."),
         (["data-exfiltrating"], "This could delete something, change your computer or send your information elsewhere."),
         (["destructive", "applescript"], "This could delete or change something on your computer."),
@@ -174,12 +174,12 @@ struct ConfirmCopy: Equatable {
     }
 }
 
-/// The card next to the bar when Benson needs a yes: one question, two big buttons. The buttons carry the same
+/// The card next to the bar when Cue needs a yes: one question, two crisp Scribble buttons. The buttons carry the same
 /// words the user can say out loud. "Always allow" is click only, because a misheard word must not become a
 /// lasting yes.
 struct ConfirmCard: View {
     nonisolated static let width: CGFloat = 340
-    /// An ordinary message is a question in the look and the width of Benson's other replies.
+    /// An ordinary message is a question in the look and the width of Cue's other replies.
     nonisolated static let lightWidth: CGFloat = StatusPillController.compactBarWidth
 
     nonisolated static func width(for pending: PendingConfirmation) -> CGFloat {
@@ -191,20 +191,17 @@ struct ConfirmCard: View {
     let isReady: Bool
     let canSay: Bool
     var answer: QuestionAnswer = .none
-    /// Benson's answer to what the user asked about the card.
+    /// Cue's answer to what the user asked about the card.
     var reply: String?
     let onDeny: () -> Void
     let onAllow: () -> Void
     /// `nil` when the action must be asked about every time.
     let onAlwaysAllow: (() -> Void)?
 
-    /// Benson's blue, a step deeper than the icon so white text on it is easy to read.
-    private static let blue = Color(red: 0.04, green: 0.43, blue: 0.93)
-    static let green = Color(red: 0.13, green: 0.70, blue: 0.36)
-    private static let quiet = Color.white.opacity(0.14)
+    /// Accent color preserved as a shared token for confirmation ticks (`TickBadge`).
+    static let green = CueTheme.Swatches.accent.color
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private static let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-    private static let lightShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
     /// How tall the card is for this text.
     @MainActor
@@ -221,203 +218,321 @@ struct ConfirmCard: View {
         }
         .opacity(answer.isLeaving ? 0 : 1)
         .scaleEffect(answer.isLeaving && !reduceMotion ? 0.96 : 1, anchor: .top)
-        .animation(answer.isLeaving ? .easeIn(duration: QuestionAnswer.leaveSeconds) : nil, value: answer.isLeaving)
+        .animation(
+            answer.isLeaving ? CueMotion.adaptiveExit(duration: min(QuestionAnswer.leaveSeconds, CueMotion.Timing.cap), reduceMotion: reduceMotion) : nil,
+            value: answer.isLeaving
+        )
         .allowsHitTesting(!answer.isYes)
     }
 
     private func below(_ reply: String) -> some View {
-        Text(reply)
-            .font(.system(size: 13.8, weight: .medium))
-            .lineSpacing(2.5)
-            .foregroundStyle(.white)
-            .lineLimit(7)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(width: copy.isLight ? Self.lightWidth : Self.width)
-            .background(Self.lightShape.fill(.black).overlay(Self.lightShape.strokeBorder(.white.opacity(0.08), lineWidth: 0.85)))
-            .clipShape(Self.lightShape)
-            .accessibilityLabel("Benson: \(reply)")
-    }
-
-    private func yesButton(isSmall: Bool = false) -> ConfirmCardButton {
-        ConfirmCardButton(fill: answer.isYesOnce ? Self.green : Self.blue, isSmall: isSmall, isHeard: answer == .heard,
-                          isTicked: answer.isYesOnce, isStill: reduceMotion)
+        let dark = colorScheme == .dark
+        return CueScribbleCard(
+            cornerRadius: CueTheme.Metrics.cornerRadius,
+            shadowOffset: CueTheme.Metrics.compactShadowOffset,
+            lineWidth: CueTheme.Metrics.line,
+            padding: 12,
+            seed: CueTheme.seed(for: "confirm.reply")
+        ) {
+            Text(reply)
+                .font(CueTheme.bodyFont(size: 13.5, weight: .medium))
+                .lineSpacing(2.5)
+                .foregroundStyle(CueTheme.Swatches.ink.color(dark: dark))
+                .lineLimit(7)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(width: copy.isLight ? Self.lightWidth : Self.width)
+        .accessibilityLabel("Cue: \(reply)")
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(copy.title)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(4)
-                .fixedSize(horizontal: false, vertical: true)
-            if !copy.message.isEmpty {
-                Text(copy.message)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.68))
-                    .lineSpacing(1.5)
-                    .lineLimit(5)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 5)
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+
+        return ZStack(alignment: .topTrailing) {
+            // Vertical Cue mascot peeking over the top-right edge of the card.
+            CueMark(size: 48, pose: .confirming)
+                .padding(.trailing, 24)
+                .offset(y: -4)
+
+            CueScribbleCard(
+                cornerRadius: CueTheme.Metrics.floatingCornerRadius,
+                shadowOffset: CueTheme.Metrics.shadowOffset,
+                lineWidth: CueTheme.Metrics.line,
+                padding: 18,
+                seed: CueTheme.seed(for: "confirm.card")
+            ) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(copy.title)
+                        .font(CueTheme.titleFont(size: 17))
+                        .foregroundStyle(ink)
+                        .lineLimit(4)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    CueTitleUnderline(
+                        height: 6,
+                        lineWidth: CueTheme.Metrics.marker,
+                        seed: CueTheme.seed(for: "confirm.title.underline")
+                    )
+                    .padding(.top, 3)
+
+                    if !copy.message.isEmpty {
+                        Text(copy.message)
+                            .font(CueTheme.bodyFont(size: 13))
+                            .foregroundStyle(inkSecondary)
+                            .lineSpacing(1.5)
+                            .lineLimit(5)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 8)
+                    }
+
+                    if !copy.detail.isEmpty {
+                        detail(maxHeight: 104).padding(.top, 12)
+                    }
+
+                    buttons.padding(.top, 16)
+
+                    if canSay {
+                        Text(copy.isMessage ? "Say “yes”, or tell me what to change." : "Say “allow” or “go ahead”, or ask me about it.")
+                            .font(CueTheme.bodyFont(size: 11.5))
+                            .foregroundStyle(inkSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 12)
+                    }
+                }
             }
-            if !copy.detail.isEmpty { detail(maxHeight: 104).padding(.top, 14) }
-            buttons.padding(.top, 18)
-            if canSay {
-                // "Allow" is what the button says; on its own it is easily heard as "hello", so there is a second way.
-                Text(copy.isMessage ? "Say “yes”, or tell me what to change." : "Say “allow” or “go ahead”, or ask me about it.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 13)
-            }
+            .padding(.top, 32)
+
+            // Peeking fingertips gripping the top edge of the card.
+            CueFingersView(fingerWidth: 10, fingerHeight: 12, spacing: 26)
+                .padding(.trailing, 28)
+                .offset(y: 26)
         }
-        .padding(20)
         .frame(width: Self.width)
-        .background(Self.shape.fill(.black).overlay(Self.shape.strokeBorder(.white.opacity(0.13), lineWidth: 1)))
-        .clipShape(Self.shape)
     }
 
-    /// "Does that sound right?" with the message below it. The answer is said; the buttons are there for the mouse.
+    /// "How does that look?" with the message below it. The answer is said; the buttons are there for the mouse.
     private var light: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(copy.title)
-                .font(.system(size: 13.8, weight: .medium))
-                .lineSpacing(2.5)
-                .foregroundStyle(.white)
-                .lineLimit(4)
-                .fixedSize(horizontal: false, vertical: true)
-            if !copy.detail.isEmpty { detail(maxHeight: 168).padding(.top, 9) }
-            HStack(spacing: 6) {
-                if !copy.message.isEmpty {
-                    Text(copy.message)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(copy.message)
+        let dark = colorScheme == .dark
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let inkSecondary = CueTheme.Swatches.inkSecondary.color(dark: dark)
+
+        return ZStack(alignment: .topTrailing) {
+            CueMark(size: 36, pose: .confirming)
+                .padding(.trailing, 18)
+                .offset(y: -2)
+
+            CueScribbleCard(
+                cornerRadius: CueTheme.Metrics.cornerRadius,
+                shadowOffset: CueTheme.Metrics.compactShadowOffset,
+                lineWidth: CueTheme.Metrics.line,
+                padding: 14,
+                seed: CueTheme.seed(for: "confirm.light")
+            ) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(copy.title)
+                        .font(CueTheme.titleFont(size: 14.5))
+                        .lineSpacing(2)
+                        .foregroundStyle(ink)
+                        .lineLimit(4)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    CueTitleUnderline(
+                        height: 5,
+                        lineWidth: 2.2,
+                        seed: CueTheme.seed(for: "confirm.light.underline")
+                    )
+                    .padding(.top, 2)
+
+                    if !copy.detail.isEmpty {
+                        detail(maxHeight: 168).padding(.top, 9)
+                    }
+
+                    HStack(spacing: 8) {
+                        if !copy.message.isEmpty {
+                            Text(copy.message)
+                                .font(CueTheme.monoFont(size: 11))
+                                .foregroundStyle(inkSecondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .help(copy.message)
+                        }
+                        Spacer(minLength: 4)
+                        Button(copy.deny, action: onDeny)
+                            .buttonStyle(CueScribbleButtonStyle(
+                                variant: .secondary,
+                                isCompact: true,
+                                seed: CueTheme.seed(for: "confirm.light.deny")
+                            ))
+                            .help("Control Option Escape")
+
+                        Button(action: onAllow) {
+                            allowLabel(copy.allow, isTicked: answer.isYesOnce, isSmall: true)
+                        }
+                        .buttonStyle(CueScribbleButtonStyle(
+                            variant: .primary,
+                            isCircled: answer == .heard,
+                            isCompact: true,
+                            seed: CueTheme.seed(for: "confirm.light.allow")
+                        ))
+                        .opacity(isReady ? 1 : 0.6)
+                        .help("Control Option Return")
+                    }
+                    .animation(
+                        reduceMotion ? nil : CueMotion.fastStart(duration: CueMotion.Timing.barIn),
+                        value: isReady
+                    )
+                    .padding(.top, 10)
                 }
-                Spacer(minLength: 4)
-                Button(copy.deny, action: onDeny)
-                    .buttonStyle(ConfirmCardButton(fill: Self.quiet, isSmall: true))
-                    .help("Control Option Escape")
-                Button(copy.allow, action: onAllow)
-                    .buttonStyle(yesButton(isSmall: true))
-                    .opacity(isReady ? 1 : 0.6)
-                    .help("Control Option Return")
             }
-            .animation(.easeOut(duration: 0.12), value: isReady)
-            .padding(.top, 10)
+            .padding(.top, 24)
+
+            CueFingersView(fingerWidth: 8, fingerHeight: 10, spacing: 20)
+                .padding(.trailing, 20)
+                .offset(y: 19)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
         .frame(width: Self.lightWidth)
-        .background(Self.lightShape.fill(.black).overlay(Self.lightShape.strokeBorder(.white.opacity(0.08), lineWidth: 0.85)))
-        .clipShape(Self.lightShape)
     }
 
     private var buttons: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                Button(copy.deny, action: onDeny)
-                    .buttonStyle(ConfirmCardButton(fill: Self.quiet))
-                    .help("Control Option Escape")
-                    .accessibilityLabel(copy.deny)
-                Button(copy.allow, action: onAllow)
-                    .buttonStyle(yesButton())
-                    .opacity(isReady ? 1 : 0.6)
-                    .help("Control Option Return")
-                    .accessibilityLabel(copy.isMessage ? copy.allow : "Allow once")
+            HStack(spacing: 10) {
+                Button(action: onDeny) {
+                    Text(copy.deny)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CueScribbleButtonStyle(
+                    variant: .secondary,
+                    seed: CueTheme.seed(for: "confirm.deny")
+                ))
+                .help("Control Option Escape")
+                .accessibilityLabel(copy.deny)
+
+                Button(action: onAllow) {
+                    allowLabel(copy.allow, isTicked: answer.isYesOnce, isSmall: false)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CueScribbleButtonStyle(
+                    variant: .primary,
+                    isCircled: answer == .heard,
+                    seed: CueTheme.seed(for: "confirm.allow")
+                ))
+                .opacity(isReady ? 1 : 0.6)
+                .help("Control Option Return")
+                .accessibilityLabel(copy.isMessage ? copy.allow : "Allow once")
             }
             if let onAlwaysAllow {
-                Button("Always allow", action: onAlwaysAllow)
-                    .buttonStyle(ConfirmCardButton(
-                        fill: answer.isYesAlways ? Self.green : Self.quiet, isTicked: answer.isYesAlways, isStill: reduceMotion
-                    ))
-                    .opacity(isReady ? 1 : 0.6)
-                    .help("Benson won’t ask about this again. Change it in Settings, under Privacy & Safety.")
-                    .accessibilityLabel("Always allow. Benson will not ask about this again.")
+                Button(action: onAlwaysAllow) {
+                    allowLabel("Always allow", isTicked: answer.isYesAlways, isSmall: true)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CueScribbleButtonStyle(
+                    variant: .secondary,
+                    isCircled: answer.isYesAlways,
+                    isCompact: true,
+                    seed: CueTheme.seed(for: "confirm.always")
+                ))
+                .opacity(isReady ? 1 : 0.6)
+                .help("Cue won’t ask about this again. Change it in Settings, under Privacy & Safety.")
+                .accessibilityLabel("Always allow. Cue will not ask about this again.")
             }
         }
-        .animation(.easeOut(duration: 0.12), value: isReady)
+        .animation(
+            reduceMotion ? nil : CueMotion.fastStart(duration: CueMotion.Timing.barIn),
+            value: isReady
+        )
+    }
+
+    private func allowLabel(_ title: String, isTicked: Bool, isSmall: Bool) -> some View {
+        let dark = colorScheme == .dark
+        let tickColor = isSmall ? CueTheme.Swatches.accent.color(dark: dark) : CueTheme.Swatches.onInk.color(dark: dark)
+        return Text(title)
+            .lineLimit(1)
+            .opacity(isTicked ? 0 : 1)
+            .overlay {
+                Tick()
+                    .trim(from: 0, to: isTicked ? 1 : 0)
+                    .stroke(tickColor, style: StrokeStyle(lineWidth: isSmall ? 2.2 : 2.6, lineCap: .round, lineJoin: .round))
+                    .frame(width: isSmall ? 12 : 15, height: isSmall ? 9 : 11)
+                    .opacity(isTicked ? 1 : 0)
+                    .animation(
+                        isTicked && !reduceMotion ? CueMotion.fastStart(duration: CueMotion.Timing.panel) : nil,
+                        value: isTicked
+                    )
+            }
     }
 
     /// A long message scrolls, so nothing in it is ever cut off unseen.
     @ViewBuilder
     private func detail(maxHeight: CGFloat) -> some View {
+        let dark = colorScheme == .dark
+        let paper = CueTheme.Swatches.paper.color(dark: dark)
+        let ink = CueTheme.Swatches.ink.color(dark: dark)
+        let inkFaint = CueTheme.Swatches.inkFaint.color(dark: dark)
+        let boxShape = CueWobblyRect(
+            cornerRadius: CueTheme.Metrics.inputCornerRadius,
+            wobble: CueTheme.Metrics.inputWobble,
+            seed: CueTheme.seed(for: "confirm.detail"),
+            anchored: true
+        )
         let text = Text(copy.detail)
-            .font(.system(size: 13))
-            .foregroundStyle(.white.opacity(0.92))
+            .font(CueTheme.bodyFont(size: 12.5))
+            .foregroundStyle(ink)
             .lineSpacing(2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, copy.isLight ? 11 : 13)
-            .padding(.vertical, copy.isLight ? 9 : 11)
+            .padding(.horizontal, copy.isLight ? 10 : 12)
+            .padding(.vertical, copy.isLight ? 8 : 10)
         ViewThatFits(in: .vertical) {
             text
             ScrollView { text }
         }
         .frame(maxHeight: maxHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .background {
+            boxShape.fill(paper)
+            boxShape.stroke(inkFaint, lineWidth: CueTheme.Metrics.hairline)
+        }
         .accessibilityLabel(copy.detail)
     }
 }
 
-private struct ConfirmCardButton: ButtonStyle {
-    let fill: Color
-    var isSmall = false
-    /// Pressed in: a yes was heard and is being checked.
-    var isHeard = false
-    var isTicked = false
-    /// Nothing moves, for people who set macOS to that.
-    var isStill = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: isSmall ? 12 : 14, weight: .semibold))
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .opacity(isTicked ? 0 : 1)
-            .overlay {
-                Tick()
-                    .trim(from: 0, to: isTicked ? 1 : 0)
-                    .stroke(.white, style: StrokeStyle(lineWidth: isSmall ? 2.2 : 2.8, lineCap: .round, lineJoin: .round))
-                    .frame(width: isSmall ? 12 : 16, height: isSmall ? 9 : 12)
-                    .opacity(isTicked ? 1 : 0)
-                    .animation(isTicked && !isStill ? .easeOut(duration: 0.18).delay(0.03) : nil, value: isTicked)
-            }
-            .padding(.horizontal, isSmall ? 11 : 0)
-            .frame(maxWidth: isSmall ? nil : .infinity)
-            .frame(height: isSmall ? 26 : 38)
-            .background(fill, in: Capsule())
-            .contentShape(Capsule())
-            .fixedSize(horizontal: isSmall, vertical: false)
-            .brightness(configuration.isPressed ? -0.12 : isHeard ? 0.1 : 0)
-            .animation(isTicked || isHeard ? .easeOut(duration: 0.1) : nil, value: isTicked)
-            .scaleEffect((isHeard || configuration.isPressed) && !isTicked && !isStill ? 0.95 : 1)
-            // Let go again with a small bounce.
-            .animation(isTicked ? .spring(response: 0.22, dampingFraction: 0.5) : .easeOut(duration: 0.08), value: isHeard || isTicked || configuration.isPressed)
-    }
-}
-
-/// The same green tick where there is no button to turn green.
+/// Scribble confirmation tick badge where there is no button to mark accepted.
 struct TickBadge: View {
     let isTicked: Bool
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let dark = colorScheme == .dark
+        let shape = CueWobblyRect(
+            cornerRadius: CueTheme.Metrics.compactCornerRadius,
+            wobble: CueTheme.Metrics.toggleWobble,
+            seed: CueTheme.seed(for: "tick.badge"),
+            anchored: true
+        )
         Tick()
             .trim(from: 0, to: isTicked ? 1 : 0)
-            .stroke(.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            .stroke(CueTheme.Swatches.onInk.color(dark: dark), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             .frame(width: 12, height: 9)
-            .animation(isTicked && !reduceMotion ? .easeOut(duration: 0.18).delay(0.03) : nil, value: isTicked)
+            .animation(
+                isTicked && !reduceMotion ? CueMotion.fastStart(duration: CueMotion.Timing.panel) : nil,
+                value: isTicked
+            )
             .frame(width: 44, height: 24)
-            .background(ConfirmCard.green, in: Capsule())
-            .scaleEffect(isTicked || reduceMotion ? 1 : 0.8)
+            .background {
+                shape.fill(CueTheme.Swatches.accent.color(dark: dark))
+                shape.stroke(CueTheme.Swatches.ink.color(dark: dark), lineWidth: CueTheme.Metrics.hairline)
+            }
+            .scaleEffect(isTicked || reduceMotion ? 1 : 0.85)
             .opacity(isTicked ? 1 : 0)
-            .animation(isTicked && !reduceMotion ? .spring(response: 0.22, dampingFraction: 0.5) : nil, value: isTicked)
+            .animation(
+                isTicked && !reduceMotion ? CueMotion.fastStart(duration: CueMotion.Timing.overlayIn) : nil,
+                value: isTicked
+            )
             .accessibilityHidden(true)
     }
 }

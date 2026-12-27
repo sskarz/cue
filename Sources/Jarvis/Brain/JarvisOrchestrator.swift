@@ -546,7 +546,7 @@ public final class JarvisOrchestrator {
     /// planner takes over from there and hears about it, so that it looks before it presses again.
     private var unconfirmedPress = false
     nonisolated static let unconfirmedPressNote =
-        "ALREADY TRIED: Benson has just pressed the control named in this command, once, and \(PressCheck.uncertainNote)"
+        "ALREADY TRIED: Cue has just pressed the control named in this command, once, and \(PressCheck.uncertainNote)"
     /// Exact URLs returned by `web_search` this session (safe to open: an attacker cannot shape them).
     private var searchResultURLKeys: Set<String> = []
     /// When Benson last asked something, said it was waiting, or was told to hold on. For a short while after,
@@ -2394,7 +2394,7 @@ public final class JarvisOrchestrator {
 
     /// The words the hold was waiting on were turned away as not meant for Benson: carry on at once.
     public func voiceHoldHeardNothingForBenson() {
-        releaseVoiceHold("not meant for Benson")
+        releaseVoiceHold("not meant for Cue")
     }
 
     /// Before a new action or model request: waits while the user is speaking, until the words turn out to be
@@ -2594,7 +2594,7 @@ public final class JarvisOrchestrator {
             case .somethingElse:
                 self.doInsteadOfCard(said)
             case .notForBenson:
-                state.appendLog("Said at the card, but not to Benson")
+                state.appendLog("Said at the card, but not to Cue")
             case nil where soundsLikeNo:
                 SafetyGate.shared.resolveConfirmation(approved: false)
             case nil:
@@ -2725,7 +2725,7 @@ public final class JarvisOrchestrator {
             self.namedNoteTasks[noteID] = nil
             if let triage {
                 self.recordJevUsage(triage)
-                AppState.shared.appendLog("Side talk check (\(triage.latencyMs)ms): p=\(String(format: "%.2f", triage.addressedToJarvisProb)) that it was said to Benson")
+                AppState.shared.appendLog("Side talk check (\(triage.latencyMs)ms): p=\(String(format: "%.2f", triage.addressedToJarvisProb)) that it was said to Cue")
             }
             decide(triage.map { $0.addressedToJarvisProb >= 0.5 } ?? false)
         }
@@ -2738,7 +2738,7 @@ public final class JarvisOrchestrator {
         recordJevUsage(triage)
         let isAbout = triage.isLikelySideChatter
         AppState.shared.appendLog(
-            "Name check (\(triage.latencyMs)ms): \(isAbout ? "about Benson, ignored" : "said to Benson") (p=\(String(format: "%.2f", triage.addressedToJarvisProb)))"
+            "Name check (\(triage.latencyMs)ms): \(isAbout ? "about Cue, ignored" : "said to Cue") (p=\(String(format: "%.2f", triage.addressedToJarvisProb)))"
         )
         return isAbout
     }
@@ -2941,7 +2941,7 @@ public final class JarvisOrchestrator {
         state.phase = .sleeping
         StatusPillController.shared.hide()
         WakeAndSTTManager.shared.resetTranscriptBufferForIdle()
-        state.appendLog(reason ?? "Benson dormant — say \"\(state.wakeWord)\" to wake")
+        state.appendLog(reason ?? "Cue dormant — say \"\(state.wakeWord)\" to wake")
     }
 
     /// Waits for a command that takes long, and says so when it goes on by itself.
@@ -3142,7 +3142,7 @@ public final class JarvisOrchestrator {
     private func askToKeepSpending(spentUSD: Double, command: String) async -> Bool {
         await askAboutSpending(
             SpendingGuard.checkpointQuestion(spentUSD: spentUSD),
-            reason: "Benson asks again each time this command's cost doubles.",
+            reason: "Cue asks again each time this command's cost doubles.",
             spokenPrompt: SpendingGuard.checkpointSpokenPrompt(spentUSD: spentUSD),
             command: command
         )
@@ -3325,8 +3325,8 @@ public final class JarvisOrchestrator {
             state.phase = .error
             state.showReply(
                 state.providerChoice == .openRouter
-                    ? "Add your OpenRouter key in Benson to continue."
-                    : "Open Benson to choose a model and add an API key.",
+                    ? "Add your OpenRouter key in Cue to continue."
+                    : "Open Cue to choose a model and add an API key.",
                 autoHideAfter: 5.0,
                 actionLabel: "Add Key",
                 isError: true
@@ -6724,7 +6724,7 @@ public final class JarvisOrchestrator {
         let app: NSRunningApplication
         var title: String?
         if let target {
-            if WindowArranger.isBenson(target) { return .over(.failed("Benson is only the bar at the top of the screen, so it has no window to arrange")) }
+            if WindowArranger.isBenson(target) { return .over(.failed("Cue is only the bar at the top of the screen, so it has no window to arrange")) }
             let name = Self.canonicalAppName(target)
             if let url = SystemToolsEngine.resolveTrustedAppURL(named: name) {
                 let opened = await SystemToolsEngine.shared.openApp(name, excludedAppNames: hidden, privacyShieldEnabled: privacyOn)
@@ -10577,7 +10577,7 @@ public final class JarvisOrchestrator {
                     case .success(let item):
                         let when = LocalScheduler.describe(delay: item.fireAt.timeIntervalSince(now))
                         state.appendLog("Scheduled in \(when): \(item.label)")
-                        return SingleExecResult("scheduled \"\(item.label)\" in \(when) (kept in memory until Benson quits)")
+                        return SingleExecResult("scheduled \"\(item.label)\" in \(when) (kept in memory until Cue quits)")
                     }
                 }
 
@@ -11428,7 +11428,7 @@ public final class JarvisOrchestrator {
     }
 
     nonisolated static let messageMovedNote =
-        "NOT SENT. The user agreed, but the message or the app in front changed while Benson asked. Look at the screen again before sending."
+        "NOT SENT. The user agreed, but the message or the app in front changed while Cue asked. Look at the screen again before sending."
 
     /// What this command typed and sent is still in the field with the keyboard, so it has not gone. A search box keeps its
     /// words after a search, and says nothing.
@@ -11477,7 +11477,7 @@ public final class JarvisOrchestrator {
         ), !risk.hardBlocked,
             let why = DirectStepFirst.refusal(for: action, refusedBefore: scriptRefusedInTask == taskID) else { return nil }
         scriptRefusedInTask = taskID
-        AppState.shared.appendLog("Script turned down without asking: \(DirectStepFirst.isScript(action) || DirectStepFirst.usesClipboard(action) ? "one of Benson's own steps comes first" : "it has to say what it does")")
+        AppState.shared.appendLog("Script turned down without asking: \(DirectStepFirst.isScript(action) || DirectStepFirst.usesClipboard(action) ? "one of Cue's own steps comes first" : "it has to say what it does")")
         return why
     }
 

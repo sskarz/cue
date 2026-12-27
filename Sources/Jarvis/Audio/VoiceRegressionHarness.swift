@@ -274,7 +274,7 @@ public enum VoiceRegressionHarness {
         public let noiseMaxMs: Int
 
         public var summary: String {
-            "voice hold: \(falseRedirects.count)/\(notForBensonCount) false redirects on speech not meant for Benson, "
+            "voice hold: \(falseRedirects.count)/\(notForBensonCount) false redirects on speech not meant for Cue, "
                 + "held p50 \(notForBensonP50Ms) ms, max \(notForBensonMaxMs) ms; "
                 + "mid-task commands held p50 \(commandsP50Ms) ms, max \(commandsMaxMs) ms (\(commandRedirects)/\(commandCount) re-planned, \(commandsCutOff.count) let go mid-sentence); "
                 + "noise and command tails held \(noiseHolds)/\(noiseCount), \(noiseTotalMs) ms in all, max \(noiseMaxMs) ms"

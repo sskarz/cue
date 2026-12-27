@@ -96,13 +96,13 @@ public final class NativeHostRelay: @unchecked Sendable {
         socketLock.lock()
         defer { socketLock.unlock() }
         guard socketFD >= 0 else {
-            log("Benson is not running; a message from the browser was dropped")
+            log("Cue is not running; a message from the browser was dropped")
             return
         }
         do {
             try FramedIO.writeFrame(fd: socketFD, frame, maxBytes: NativeMessageFraming.maxFromBrowser)
         } catch {
-            log("writing to Benson failed: \(error)")
+            log("writing to Cue failed: \(error)")
             shutdown(socketFD, SHUT_RDWR)
         }
     }
@@ -162,7 +162,7 @@ public final class NativeHostRelay: @unchecked Sendable {
                 do {
                     frame = try FramedIO.readFrame(fd: fd, maxBytes: NativeMessageFraming.maxToBrowser)
                 } catch {
-                    log("reading from Benson failed: \(error)")
+                    log("reading from Cue failed: \(error)")
                     break
                 }
                 guard let frame else { break }

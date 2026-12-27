@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Owns Benson's Settings window. Closing the window tears its views down, so typed keys and
-/// pending key checks never outlive it (as they never outlived the old popover).
+/// Owns Cue's Settings window. Closing the window tears its views down, so typed keys and
+/// pending key checks never outlive it.
 @MainActor
 public final class SettingsWindowController: NSObject, NSWindowDelegate {
     public static let shared = SettingsWindowController()
@@ -82,9 +82,10 @@ public final class SettingsWindowController: NSObject, NSWindowDelegate {
             defer: false
         )
         win.contentViewController = makeHost()
-        win.title = "Benson Settings"
+        win.title = "Cue Settings"
         win.toolbarStyle = .unified
-        win.titlebarSeparatorStyle = .automatic
+        win.titlebarSeparatorStyle = .none
+        win.backgroundColor = CueTheme.Swatches.paper.nsColor
         win.isReleasedWhenClosed = false
         win.isRestorable = false
         win.contentMinSize = Self.minimumSize

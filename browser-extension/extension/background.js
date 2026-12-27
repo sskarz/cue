@@ -1,4 +1,4 @@
-// Service worker: connects to the Benson app through its native messaging host, answers the
+// Service worker: connects to the Cue app through its native messaging host, answers the
 // app's requests about the active tab, and passes page work to content.js.
 import {
   BridgeError, HOST_NAME, METHODS, PROTOCOL_VERSION, bareHost, browserName, clampInt, clampNumber,
@@ -47,7 +47,7 @@ function onDisconnect(port, message) {
   status.bensonConnected = false;
   status.lastError = message;
   status.hostMissing = /not found|not installed/i.test(message);
-  // Benson is not installed: look again now and then. Otherwise retry soon, then back off.
+  // Cue is not installed: look again now and then. Otherwise retry soon, then back off.
   const delayMs = status.hostMissing ? 5 * 60 * 1000 : status.retryMs;
   status.retryMs = Math.min(status.retryMs * 2, 60 * 1000);
   chrome.alarms.create(RECONNECT_ALARM, { when: Date.now() + Math.max(delayMs, 30 * 1000) });
@@ -73,7 +73,7 @@ function post(message) {
   try {
     if (status.port) status.port.postMessage(message);
   } catch (_) {
-    // The port closed while the answer was on its way; Benson times the request out.
+    // The port closed while the answer was on its way; Cue times the request out.
   }
 }
 
@@ -113,15 +113,15 @@ async function targetTab(params) {
   return { tab, win };
 }
 
-/** Throws unless Benson may read and act on the tab's page. */
+/** Throws unless Cue may read and act on the tab's page. */
 function checkPage(tab) {
   // Private windows only show up when the user turned on "Allow in Incognito" for the extension.
   if (tab.incognito && !status.incognitoAllowed) {
-    throw new BridgeError('incognito', 'Benson does not act in private windows unless you allow it.');
+    throw new BridgeError('incognito', 'Cue does not act in private windows unless you allow it.');
   }
   const policy = pagePolicy(tab.url || tab.pendingUrl || '', extraSensitiveHosts);
   if (policy === 'restricted_page') throw new BridgeError('restricted_page', 'The browser keeps extensions off this page.');
-  if (policy === 'sensitive_site') throw new BridgeError('sensitive_site', 'Benson does not read or act on bank and password manager sites.');
+  if (policy === 'sensitive_site') throw new BridgeError('sensitive_site', 'Cue does not read or act on bank and password manager sites.');
 }
 
 function tabInfo(tab) {
@@ -177,7 +177,7 @@ async function toPage(tabId, payload, timeoutMs = 5000, frameId = 0) {
     reply = await withTimeout(send(), timeoutMs, 'The page');
   } catch (err) {
     if (err instanceof BridgeError) throw err;
-    if (isNavigationError(err)) throw new BridgeError('navigated', 'The page changed while Benson was reading it.');
+    if (isNavigationError(err)) throw new BridgeError('navigated', 'The page changed while Cue was reading it.');
     if (!isNoReceiver(err)) throw new BridgeError('internal', String(err && err.message || err));
     try {
       const target = frameId === 0 ? { tabId, frameIds: [0] } : { tabId, allFrames: true };
@@ -189,7 +189,7 @@ async function toPage(tabId, payload, timeoutMs = 5000, frameId = 0) {
       reply = await withTimeout(send(), timeoutMs, 'The page');
     } catch (retryErr) {
       if (retryErr instanceof BridgeError) throw retryErr;
-      if (isNavigationError(retryErr)) throw new BridgeError('navigated', 'The page changed while Benson was reading it.');
+      if (isNavigationError(retryErr)) throw new BridgeError('navigated', 'The page changed while Cue was reading it.');
       throw new BridgeError('internal', String(retryErr && retryErr.message || retryErr));
     }
   }

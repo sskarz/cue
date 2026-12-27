@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// The models Benson can download to this Mac, where each one lives, and how much space it uses.
+/// The models Cue can download to this Mac, where each one lives, and how much space it uses.
 enum LocalModelKind: String, CaseIterable, Identifiable, Sendable {
     case parakeetV2
     case parakeetUltra
@@ -26,7 +26,7 @@ enum LocalModelKind: String, CaseIterable, Identifiable, Sendable {
         case .parakeetV2: return "Accurate English speech recognition."
         case .parakeetUltra: return "Accurate speech recognition in 25 languages."
         case .silero: return "Silero VAD. Tells speech from keyboard clicks and noise."
-        case .voiceID: return "Recognizes your voice so Benson only acts on you."
+        case .voiceID: return "Recognizes your voice so Cue only acts on you."
         case .echoCancellation: return "LocalVQE. Hears you over media from the speakers."
         }
     }

@@ -229,7 +229,7 @@ public enum DiagnosticsReport {
     /// Renders a snapshot as plain text (pure, so the redaction is testable).
     public static func render(_ snapshot: Snapshot, logLineLimit: Int = 40, timingLimit: Int = 10) -> String {
         var out: [String] = []
-        out.append("Benson diagnostics")
+        out.append("Cue diagnostics")
         out.append("Version: \(snapshot.appVersion) (\(snapshot.build))")
         out.append("macOS: \(snapshot.osVersion)")
         out.append("")

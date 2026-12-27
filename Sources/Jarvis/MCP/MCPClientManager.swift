@@ -189,7 +189,7 @@ public actor MCPClientManager {
             params: [
                 "protocolVersion": "2024-11-05",
                 "capabilities": [:],
-                "clientInfo": ["name": "Benson", "version": "1.0"]
+                "clientInfo": ["name": "Cue", "version": "1.0"]
             ]
         ), let listReq = Self.encodeJSONRPCRequest(id: listID, method: "tools/list", params: [:]) else {
             return []
@@ -250,7 +250,7 @@ public actor MCPClientManager {
             params: [
                 "protocolVersion": "2024-11-05",
                 "capabilities": [:],
-                "clientInfo": ["name": "Benson", "version": "1.0"]
+                "clientInfo": ["name": "Cue", "version": "1.0"]
             ]
         ), let callReq = Self.encodeJSONRPCRequest(
             id: callID,

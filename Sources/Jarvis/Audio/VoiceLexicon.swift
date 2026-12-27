@@ -283,8 +283,8 @@ public struct VoiceLexicon: Codable, Equatable, Sendable {
     public static let builtIn = VoiceLexicon(
         schemaVersion: 1,
         wake: Wake(
-            defaultWakeWord: "benson",
-            selectablePhrases: ["benson", "hey benson"],
+            defaultWakeWord: "cue",
+            selectablePhrases: ["cue", "hey cue"],
             variants: [
                 "jarvis": [
                     "jarvis's", "javis's", "javavis", "jarvish", "jarviss", "jarvice", "charvis",
@@ -292,6 +292,7 @@ public struct VoiceLexicon: Codable, Equatable, Sendable {
                     "gervis", "jovis", "javis", "javas", "chvis", "jarv"
                 ],
                 "benson": ["benson's", "benson", "bensen", "bensin", "bentsen", "bentson"],
+                "cue": ["cue's", "cue"],
                 "hey": ["hey", "hay", "hei", "heya"]
             ],
             nearMisses: [
@@ -301,7 +302,8 @@ public struct VoiceLexicon: Codable, Equatable, Sendable {
                     "incent", "enson", "ensen", "inson", "venson", "vinson", "menson", "fenson",
                     // How the voice pack writes the name when it is said first: "Benes", "Baynes", "Bainson", "Bains".
                     "benes", "baynes", "bainson", "bains"
-                ]
+                ],
+                "cue": ["kew", "queue", "coo"]
             ],
             fuzzyBlockedWords: [
                 "the", "and", "for", "that", "this", "with", "from", "your", "have", "will",

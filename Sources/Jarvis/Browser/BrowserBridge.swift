@@ -235,7 +235,7 @@ public final class BrowserConnection: @unchecked Sendable {
     /// (the user changed the list) that goes unanswered leaves the connection as it was.
     func sendHello(isUpdate: Bool = false) {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-        let params = HelloParams(app: "Benson", appVersion: version, sensitiveHosts: SensitiveSiteGuard.shared.extensionHosts)
+        let params = HelloParams(app: "Cue", appVersion: version, sensitiveHosts: SensitiveSiteGuard.shared.extensionHosts)
         send(.hello, params, timeout: 10) { [weak self] result in
             guard let self else { return }
             guard case .success(let data) = result,

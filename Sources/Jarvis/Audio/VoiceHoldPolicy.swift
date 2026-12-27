@@ -157,7 +157,7 @@ public enum VoiceHoldPolicy {
             if ended { return .redirect }
             return heldMs >= maxCorrectionHoldMs ? .redirect : .hold
         }
-        if WakeAndSTTManager.looksLikeThirdPersonOrHypothetical(utterance) { return .release("not meant for Benson") }
+        if WakeAndSTTManager.looksLikeThirdPersonOrHypothetical(utterance) { return .release("not meant for Cue") }
         let namesBenson = addressesBenson(utterance, wakeWord: wakeWord)
         let correction = wakeWordRequired ? namesBenson : (namesBenson || startsLikeCorrection(utterance, wakeWord: wakeWord))
         if correction, !namesBenson, let first = ws.first, answerWords.contains(first), !ended {

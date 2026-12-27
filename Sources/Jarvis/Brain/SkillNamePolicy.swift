@@ -18,7 +18,7 @@ public enum SkillNamePolicy {
             switch self {
             case .empty: return "What should I call it?"
             case .tooLong: return "That is a long name. What should I call it, in a few words?"
-            case .alreadyACommand: return "\(shown) already does something in Benson. What else should I call it?"
+            case .alreadyACommand: return "\(shown) already does something in Cue. What else should I call it?"
             case .voiceShortcut: return "\(shown) is already one of your voice shortcuts. What else should I call it?"
             }
         }
