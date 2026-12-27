@@ -199,6 +199,22 @@ public final class SkillComposer: @unchecked Sendable {
             let rawSteps = skill.steps.map { $0.materialize(bindings: bindings) }
             let (prunedSteps, skippedCount) = Self.pruneAlreadySatisfiedSteps(rawSteps, worldState: worldState)
             guard !prunedSteps.isEmpty else { continue }
+            // Never silently auto-compose/replay a skill containing a checkout, payment, or financial step.
+            let frontApp = worldState?.frontmostApp?.name ?? skill.requiredApp ?? ""
+            let windowTitle = worldState?.activeWindow?.title ?? worldState?.activeTab?.title ?? ""
+            let pageURL = worldState?.activeTab?.url ?? ""
+            let pageHost = worldState?.activeTab?.domain ?? URL(string: pageURL)?.host ?? ""
+            if prunedSteps.contains(where: {
+                SafetyGate.isAbsoluteCheckoutStep(
+                    $0,
+                    frontmostApp: frontApp,
+                    windowTitle: windowTitle,
+                    pageHost: pageHost,
+                    pageURL: pageURL
+                )
+            }) {
+                continue
+            }
             return ComposedSkillMatch(
                 skill: skill,
                 bindings: bindings,
@@ -216,6 +232,7 @@ public final class SkillComposer: @unchecked Sendable {
         isolation: isolated (any Actor)? = #isolation,
         match: ComposedSkillMatch,
         graph: WorldStateGraph = .shared,
+        confirmCheckout: ((ActionStep, SafetyRisk) async -> Bool)? = nil,
         executeStep: (ActionStep) async -> SkillStepObservation
     ) async -> SkillExecutionReport {
         var attempted = 0
@@ -224,6 +241,36 @@ public final class SkillComposer: @unchecked Sendable {
 
         for (index, step) in match.steps.enumerated() {
             attempted += 1
+
+            // Absolute checkout safeguard: never silently replay a checkout, payment, or financial step.
+            let snap = graph.snapshot()
+            let pageURL = snap.activeTab?.url ?? ""
+            let pageHost = snap.activeTab?.domain ?? URL(string: pageURL)?.host ?? ""
+            let checkoutOutbound = SafetyOutboundContext(
+                windowTitle: snap.activeWindow?.title ?? snap.activeTab?.title ?? "",
+                pageHost: pageHost,
+                pageURL: pageURL
+            )
+            if let risk = SafetyGate.evaluateRisk(
+                for: step,
+                frontmostApp: snap.frontmostApp?.name ?? match.skill.requiredApp ?? "",
+                targetElementTitle: step.label ?? step.target ?? "",
+                outbound: checkoutOutbound
+            ), risk.isAbsoluteCheckoutSafeguard {
+                let approved = await confirmCheckout?(step, risk) ?? false
+                if !approved {
+                    recordOutcome(skillID: match.skill.id, succeeded: false)
+                    return SkillExecutionReport(
+                        skillID: match.skill.id,
+                        stepsAttempted: attempted,
+                        stepsSucceeded: succeeded,
+                        healedSteps: healedCount,
+                        completedAll: false,
+                        failedAtIndex: index,
+                        failureReason: "checkout safeguard requires explicit user confirmation"
+                    )
+                }
+            }
 
             // A failed precondition or an unverified action must stop the replay.
             // Neither recovery nor another execution is safe after a side effect.

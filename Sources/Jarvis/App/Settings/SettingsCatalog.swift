@@ -150,6 +150,7 @@ public enum SettingsIndex {
     public static let stealthOnScreenShare = entry("privacy.stealth", "Hide Cue when sharing your screen", .privacy, ["stealth", "zoom", "meet", "discord", "screen share"])
     public static let remembersConversation = entry("privacy.conversation", "Remember conversations after a restart", .privacy, ["memory", "history", "forget", "remember", "restart", "session", "chat"])
     public static let confirmRiskyActions = entry("privacy.confirmRisky", "Confirm before risky actions", .privacy, ["confirmation", "delete", "send", "safety", "message", "always allow", "deny"])
+    public static let liveDangerously = entry("privacy.liveDangerously", "I like to live dangerously", .privacy, ["dangerously", "safeguards", "confirmations", "checkout", "payment", "purchase", "safety", "bypass"])
     public static let terminalCommands = entry("privacy.terminal", "Terminal and AppleScript commands", .privacy, ["shell", "scripts", "applescript", "terminal"], advanced: true)
     public static let backgroundMode = entry("privacy.backgroundMode", "Background mode", .privacy, ["cursor", "mouse", "accessibility", "scripts"], advanced: true)
     public static let browserCDP = entry("privacy.browserCDP", "Background browser control", .privacy, ["cdp", "chrome", "brave", "arc", "debug port", "devtools"], advanced: true)
@@ -185,7 +186,7 @@ public enum SettingsIndex {
         micPermission, accessibilityPermission, screenRecordingPermission, speechPermission,
         inputMonitoringPermission, browserExtension,
 
-        hiddenApps, stealthOnScreenShare, remembersConversation, confirmRiskyActions, terminalCommands, backgroundMode, browserCDP,
+        hiddenApps, stealthOnScreenShare, remembersConversation, confirmRiskyActions, liveDangerously, terminalCommands, backgroundMode, browserCDP,
 
         localVoicePack, localVoiceID, localEchoCancellation,
     ] + LocalClickModelSlot.searchEntries + [

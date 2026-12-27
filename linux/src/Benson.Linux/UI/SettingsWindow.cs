@@ -579,7 +579,9 @@ internal sealed class SettingsWindow : Window
             hidden));
         stack.Children.Add(UiKit.Section("Safety",
             UiKit.Row("Confirm risky actions", UiKit.Toggle(_state.RequireVoiceConfirmation, v => _state.RequireVoiceConfirmation = v),
-                "Ask before deleting, buying, sending or changing settings. Anything after reading web or message content always asks.")));
+                "Ask before deleting, buying, sending or changing settings. Anything after reading web or message content always asks."),
+            UiKit.Row("I like to live dangerously", UiKit.Toggle(_state.LiveDangerously, v => _state.LiveDangerously = v),
+                "Removes routine safeguards and confirmations, including after web content. Checkout, payment, purchase, and financial transactions always remain an absolute safeguard.")));
         return stack;
     }
 

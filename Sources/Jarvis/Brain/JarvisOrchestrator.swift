@@ -8831,7 +8831,7 @@ public final class JarvisOrchestrator {
         privacyShieldEnabled: Bool,
         outbound: SafetyOutboundContext = SafetyOutboundContext()
     ) -> SafetyRisk? {
-        if let risk = SafetyGate.evaluateRisk(
+        let primary = SafetyGate.evaluateRisk(
             for: action,
             frontmostApp: frontmostApp,
             frontmostBundleID: frontmostBundleID,
@@ -8843,11 +8843,12 @@ public final class JarvisOrchestrator {
             allowedWebHosts: allowedWebHosts,
             privacyShieldEnabled: privacyShieldEnabled,
             outbound: outbound
-        ) {
-            return risk
+        )
+        if let primary, primary.hardBlocked || primary.isAbsoluteCheckoutSafeguard {
+            return primary
         }
         if !target.secondaryTitle.isEmpty && target.secondaryTitle != target.title {
-            return SafetyGate.evaluateRisk(
+            if let secondary = SafetyGate.evaluateRisk(
                 for: action,
                 frontmostApp: frontmostApp,
                 frontmostBundleID: frontmostBundleID,
@@ -8859,9 +8860,13 @@ public final class JarvisOrchestrator {
                 allowedWebHosts: allowedWebHosts,
                 privacyShieldEnabled: privacyShieldEnabled,
                 outbound: outbound
-            )
+            ) {
+                if secondary.hardBlocked || secondary.isAbsoluteCheckoutSafeguard || primary == nil {
+                    return secondary
+                }
+            }
         }
-        return nil
+        return primary
     }
 
     public nonisolated static func formatModelPoint(_ point: CGPoint, space: ModelCoordinateSpace) -> String {
@@ -9281,8 +9286,13 @@ public final class JarvisOrchestrator {
 
         /// Shows the question and waits for the answer. nil is a yes.
         private func ask(_ risk: SafetyRisk, at place: CGRect?, about action: ActionStep, in run: StepRun, mayAsk: Bool) async -> Judged? {
-            guard mayAsk else { return .needsQuestion }
             if risk.hardBlocked { return abort(for: risk) }
+            guard SafetyGate.shouldAsk(
+                for: risk,
+                confirmationsEnabled: state.requireVoiceConfirmation,
+                liveDangerously: state.liveDangerously
+            ) else { return nil }
+            guard mayAsk else { return .needsQuestion }
             InputInjector.shared.setAgentActing(false)
             guard await SafetyGate.shared.askAboutStep(risk.withTargetRect(place)) else { return leaveOut(risk, action, in: run) }
             guard isCurrent else { return .ended([]) }
@@ -11694,15 +11704,25 @@ public final class JarvisOrchestrator {
             context.windowTitle = await Self.focusedWindowHintOffMain(for: frontPID)?.title ?? ""
         }
         let isClick = ["click", "double_click", "ax_press", "ocr_click", "press"].contains(action.op)
-        if isClick, SafetyGate.isBrowserApp(front?.localizedName ?? "") {
+        let isBrowser = SafetyGate.isBrowserApp(front?.localizedName ?? "")
+        if isBrowser {
+            let needsBrowserContext = isClick
+                || action.op == "ax_menu"
+                || action.op == "cdp_eval"
+                || SafetyGate.isSendKeyAction(action)
+                || (["type_text", "ax_set_value", "replace_selection"].contains(action.op) && (action.text ?? "").contains(where: \.isNewline))
+            if needsBrowserContext {
+                context.pageURL = BrowserPageAgent.shared.currentPageURL(forBrowserPID: frontPID) ?? ""
+                context.pageHost = BrowserPageAgent.shared.currentPageHost() ?? ""
+                if context.windowTitle.isEmpty {
+                    context.windowTitle = await Self.focusedWindowHintOffMain(for: frontPID)?.title ?? ""
+                }
+            }
+        }
+        if isClick, isBrowser {
             // A form can be sent without Benson having typed anything into it.
             context.userAskedToSubmit = !activeCommandIsUntrusted && !isDoingSkillSteps
                 && OutboundSendPolicy.commandAsksToSubmit(activeUserCommand)
-            let labels = [action.label, action.target, action.id.flatMap { AccessibilityEngine.shared.cachedNode(id: $0)?.title }]
-            if !context.userAskedToSubmit, labels.contains(where: { $0?.localizedCaseInsensitiveContains("submit") == true }) {
-                context.windowTitle = await Self.focusedWindowHintOffMain(for: frontPID)?.title ?? ""
-                context.pageHost = BrowserPageAgent.shared.currentPageHost() ?? ""
-            }
         }
         typedInto = .message
         let frontBundle = front?.bundleIdentifier ?? ""

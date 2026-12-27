@@ -129,6 +129,12 @@ struct PrivacySettingsPage: View {
                 isOn: $appState.requireVoiceConfirmation,
                 entry: SettingsIndex.confirmRiskyActions
             )
+            SettingsToggle(
+                title: "I like to live dangerously",
+                detail: "Removes routine safeguards and confirmations, including after web content. Checkout, payment, purchase, and financial transactions always remain an absolute safeguard.",
+                isOn: $appState.liveDangerously,
+                entry: SettingsIndex.liveDangerously
+            )
             ForEach(alwaysAllowed.items) { item in
                 SettingsRow(title: item.title, detail: "Always allowed") {
                     Button("Remove") { alwaysAllowed.remove(id: item.id) }

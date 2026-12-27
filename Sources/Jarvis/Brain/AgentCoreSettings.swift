@@ -28,6 +28,14 @@ public extension AppState {
     /// After web or message content Benson still always asks.
     var confirmSends: Bool { requireVoiceConfirmation }
 
+    /// "I like to live dangerously" (Privacy & Safety): opt-in mode (default OFF) that removes routine safeguards
+    /// and confirmations, including after web content, EXCEPT checkout, payment, purchase, and financial transactions,
+    /// which always remain an absolute safeguard.
+    var liveDangerously: Bool {
+        get { agentCoreBool("jarvis.liveDangerously", default: false) }
+        set { setAgentCoreBool(newValue, key: "jarvis.liveDangerously") }
+    }
+
     /// Offer Anthropic's server-side web search tool on the Anthropic route: results arrive inside the same
     /// response instead of costing a second turn. It costs 10 USD per 1,000 searches on top of tokens, sends
     /// every turn with `tool_choice: auto`, and treats the session as web-tainted. Default OFF. Shown only while

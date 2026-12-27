@@ -48,6 +48,12 @@ public sealed class AppSettings
     public int CdpPort { get; set; } = 9222;
     /// <summary>Confirm before risky actions. Sending a message follows it too.</summary>
     public bool RequireVoiceConfirmation { get; set; } = true;
+    /// <summary>
+    /// "I like to live dangerously": opt-in mode (default OFF) that removes routine safeguards and confirmations,
+    /// including after web content, EXCEPT checkout, payment, purchase, and financial transactions, which always
+    /// remain an absolute safeguard.
+    /// </summary>
+    public bool LiveDangerously { get; set; } = false;
     public bool HasCompletedOnboarding { get; set; } = false;
     /// <summary>Setup finished before the voice pack did; the download resumes after a relaunch.</summary>
     public bool VoicePackPendingFromSetup { get; set; } = false;

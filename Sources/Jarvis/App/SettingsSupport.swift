@@ -350,6 +350,7 @@ public enum DiagnosticsReport {
             ("hidden apps and sites", "\(state.excludedAppNamesList().count), \(SensitiveSites.userSites(from: state.excludedAppNamesList()).count) sites"),
             ("browser hidden for its site", SensitiveSiteGuard.shared.hiddenBrowsers.isEmpty ? "no" : "yes"),
             ("confirm risky actions", onOff(state.requireVoiceConfirmation)),
+            ("live dangerously", onOff(state.liveDangerously)),
             ("terminal commands", onOff(state.allowShellCommands)),
             ("background mode", onOff(state.backgroundModeEnabled)),
             ("cdp", onOff(state.enableBrowserCDP)),

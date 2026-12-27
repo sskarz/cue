@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Benson.Core.Brain;
 using Benson.Core.Models;
 using Benson.Core.Networking;
@@ -200,6 +201,7 @@ public sealed class SafetyGate
         "defaults write com.kenveroworks.benson",
         "defaults delete com.kenveroworks.benson",
         "jarvis.confirmdestructive",
+        "jarvis.livedangerously",
         "jarvis.enableprivacyshield",
         "jarvis.custom.baseurl",
         "jarvis.enableshell",
@@ -208,6 +210,7 @@ public sealed class SafetyGate
         "bensonmemory.md",
         "benson/memory.md",
         "requirevoiceconfirmation",
+        "livedangerously",
         "enableprivacyshield",
         "custombaseurl"
     ];
@@ -736,6 +739,17 @@ public sealed class SafetyGate
                         return new SafetyRisk("Blocked injecting unsafe URL scheme into browser", "Blocked browser input", Truncate(txt, 80), HardBlocked: true);
                     }
                 }
+                if ((txt.Contains('\n') || txt.Contains('\r')) &&
+                    IsCheckoutContext(effectiveOutbound.WindowTitle, effectiveOutbound.BrowserUrl))
+                {
+                    return new SafetyRisk(
+                        "Submitting a checkout, payment, or financial form requires explicit confirmation.",
+                        "Submit checkout form",
+                        Truncate(txt.Trim(), 80),
+                        AutoProceedSeconds: null,
+                        IgnoresGlobalToggle: true,
+                        IsAbsoluteCheckoutSafeguard: true);
+                }
                 if (isTerminal)
                 {
                     var risk = EvaluateShellLikeText(txt, $"{effectiveDisplayApp} input", webTainted, requireReadOnlyAllowlist: false);
@@ -820,6 +834,18 @@ public sealed class SafetyGate
                         return new SafetyRisk($"Pasting or executing inside {effectiveDisplayApp} after web content", $"Press {preview} in {effectiveDisplayApp}", preview, IgnoresGlobalToggle: true);
                     }
                 }
+                // Return, Enter, Ctrl+Enter, or Cmd+Return on a checkout, payment, or billing page submits a financial form.
+                if (IsSendKeyCombo(keyList) &&
+                    IsCheckoutContext(effectiveOutbound.WindowTitle, effectiveOutbound.BrowserUrl))
+                {
+                    return new SafetyRisk(
+                        "Submitting a checkout, payment, or financial form requires explicit confirmation.",
+                        $"Submit checkout form ({preview})",
+                        preview,
+                        AutoProceedSeconds: null,
+                        IgnoresGlobalToggle: true,
+                        IsAbsoluteCheckoutSafeguard: true);
+                }
                 // Return, Enter, Ctrl+Enter, or Cmd+Return after typing in a chat or mail app sends the message: show it,
                 // and ask whether to send it.
                 if ((effectiveOutbound.ConfirmSends || webTainted) &&
@@ -843,6 +869,17 @@ public sealed class SafetyGate
                 if (!TryNormalizeHttpUrl(raw, out var uri) || uri is null)
                 {
                     return new SafetyRisk("Blocked non-HTTP(S) URL scheme", "Blocked unsafe URL", Truncate(raw, 120), HardBlocked: true);
+                }
+                if (IsCheckoutUrl(uri.AbsoluteUri))
+                {
+                    return new SafetyRisk(
+                        "Opening a checkout, payment, or financial transaction page requires explicit confirmation.",
+                        $"Open checkout page on {uri.Host}",
+                        Truncate(uri.AbsoluteUri, 100),
+                        FullPayload: uri.AbsoluteUri,
+                        AutoProceedSeconds: null,
+                        IgnoresGlobalToggle: true,
+                        IsAbsoluteCheckoutSafeguard: true);
                 }
                 if (webTainted)
                 {
@@ -999,6 +1036,23 @@ public sealed class SafetyGate
             case "double_click":
             {
                 string?[] rawCandidates = [targetElementTitle, action.Label, action.Target];
+                bool inCheckoutContext = IsCheckoutContext(effectiveOutbound.WindowTitle, effectiveOutbound.BrowserUrl);
+                // Absolute checkout/payment/financial safeguard: checked first so it can NEVER be shadowed or bypassed.
+                foreach (var c in rawCandidates)
+                {
+                    var trimmed = (c ?? string.Empty).Trim();
+                    if (trimmed.Length == 0) continue;
+                    if (IsCheckoutActionLabel(trimmed, inCheckoutContext))
+                    {
+                        return new SafetyRisk(
+                            "Checkout, payment, purchase, or financial transaction requires explicit confirmation.",
+                            $"Checkout action \"{Truncate(trimmed, 40)}\"",
+                            trimmed,
+                            AutoProceedSeconds: null,
+                            IgnoresGlobalToggle: true,
+                            IsAbsoluteCheckoutSafeguard: true);
+                    }
+                }
                 foreach (var c in rawCandidates)
                 {
                     var trimmed = (c ?? string.Empty).Trim();
@@ -1071,6 +1125,22 @@ public sealed class SafetyGate
             case "ax_menu":
             {
                 string?[] rawCandidates = [targetElementTitle, action.Target, action.Label];
+                bool inCheckoutContext = IsCheckoutContext(effectiveOutbound.WindowTitle, effectiveOutbound.BrowserUrl);
+                foreach (var c in rawCandidates)
+                {
+                    var trimmed = (c ?? string.Empty).Trim();
+                    if (trimmed.Length == 0) continue;
+                    if (IsCheckoutActionLabel(trimmed, inCheckoutContext, maxConciseLength: 48))
+                    {
+                        return new SafetyRisk(
+                            "Checkout, payment, purchase, or financial menu action requires explicit confirmation.",
+                            $"Checkout menu \"{Truncate(trimmed, 40)}\"",
+                            trimmed,
+                            AutoProceedSeconds: null,
+                            IgnoresGlobalToggle: true,
+                            IsAbsoluteCheckoutSafeguard: true);
+                    }
+                }
                 foreach (var c in rawCandidates)
                 {
                     var trimmed = (c ?? string.Empty).Trim();
@@ -1106,6 +1176,17 @@ public sealed class SafetyGate
                 if (MatchesHardBlockedCredential(norm, pathSepNorm, rawLow) || InspectEncodedCommand(raw).HardBlocked)
                 {
                     return new SafetyRisk("Blocked browser script accessing credentials or Benson settings", "Blocked browser script", Truncate(raw, 100), HardBlocked: true);
+                }
+                if (IsCheckoutContext(effectiveOutbound.WindowTitle, effectiveOutbound.BrowserUrl) || IsCheckoutScript(raw))
+                {
+                    return new SafetyRisk(
+                        "Browser script interacting with a checkout, payment, or financial page requires explicit confirmation.",
+                        "Run browser script on checkout page",
+                        Truncate(raw, 100),
+                        FullPayload: raw,
+                        AutoProceedSeconds: null,
+                        IgnoresGlobalToggle: true,
+                        IsAbsoluteCheckoutSafeguard: true);
                 }
                 bool isRiskyJs = RiskyJsTokens.Any(t => norm.Contains(t, StringComparison.Ordinal) || rawLow.Contains(t, StringComparison.Ordinal));
                 if (webTainted || isRiskyJs)
@@ -1302,12 +1383,16 @@ public sealed class SafetyGate
     {
         if (outbound.Dialog is not { } dialog || DialogConsequencePolicy.AnnouncementIn(dialog.Text) is not { } announced) return null;
         if (DialogConsequencePolicy.CommandAsksFor(announced, button, outbound.UserCommand)) return null;
+        bool isCheckout = IsCheckoutDialogText(dialog.Text) || IsCheckoutContext(outbound.WindowTitle, outbound.BrowserUrl);
         return new SafetyRisk(
-            $"Agrees to a dialog that {announced.Consequence}",
+            isCheckout
+                ? "Checkout, payment, purchase, or financial dialog requires explicit confirmation."
+                : $"Agrees to a dialog that {announced.Consequence}",
             summary,
             Truncate(PrivacyRedactor.RedactText(announced.Sentence), 200),
             AutoProceedSeconds: null,
-            IgnoresGlobalToggle: webTainted);
+            IgnoresGlobalToggle: webTainted || isCheckout,
+            IsAbsoluteCheckoutSafeguard: isCheckout);
     }
 
     public static bool IsSendKeyAction(ActionStep action) =>
@@ -1475,12 +1560,232 @@ public sealed class SafetyGate
         return false;
     }
 
+    // -------------------------------------------------------------------------
+    // Absolute Checkout & Financial Safeguard Detection
+    // -------------------------------------------------------------------------
+
+    private static readonly string[] CheckoutActionPhrases =
+    [
+        // Checkout flows
+        "checkout", "proceed to checkout", "go to checkout", "continue to checkout",
+        "express checkout", "start checkout", "begin checkout", "guest checkout",
+        "proceed to check out", "go to check out", "continue to check out",
+        "ready to check out", "check out now", "check out with",
+        // Orders & purchases
+        "place order", "place your order", "submit order", "complete order",
+        "confirm order", "finalize order", "finalise order", "order now",
+        "complete purchase", "confirm purchase", "finish purchase", "finalize purchase", "finalise purchase",
+        "buy now", "buy it now", "purchase now", "confirm and buy", "confirm & buy",
+        "one-click buy", "1-click buy",
+        // Payments
+        "pay now", "submit payment", "complete payment", "confirm payment",
+        "authorize payment", "authorise payment", "make payment", "send payment", "process payment",
+        "pay and order", "pay & order", "pay and place order", "pay & place order",
+        "confirm and pay", "confirm & pay", "review and pay", "review & pay",
+        "agree and pay", "agree & pay", "pay with", "pay by", "pay total",
+        "pay balance", "pay invoice", "pay bill",
+        // Subscriptions & paid plans
+        "subscribe now", "confirm subscription", "start subscription", "start paid plan",
+        "upgrade plan", "upgrade your plan", "upgrade to pro", "upgrade to plus",
+        "upgrade to premium", "upgrade to paid", "upgrade membership", "upgrade account",
+        "activate plan", "start paid membership", "buy subscription", "purchase plan", "purchase subscription",
+        // Payment methods, cards & billing
+        "add card", "add credit card", "add debit card", "add payment method",
+        "save card", "save credit card", "save payment", "save payment method",
+        "save billing", "update payment", "update payment method", "update billing",
+        "confirm billing", "charge card", "charge my card", "bill me",
+        "authorize charge", "authorise charge",
+        // Transfers, wires, donations & tips
+        "send money", "transfer money", "transfer funds", "wire transfer", "bank transfer",
+        "instant transfer", "initiate transfer", "confirm transfer", "send funds",
+        "send wire", "bank wire", "wire funds", "withdraw funds", "withdraw money", "cash out",
+        "donate now", "complete donation", "confirm donation", "send tip", "tip now", "leave a tip",
+        // Payment providers & wallets
+        "apple pay", "google pay", "shop pay", "amazon pay", "paypal",
+        "stripe", "klarna", "afterpay", "affirm", "venmo", "zelle",
+        "cash app", "cashapp", "sezzle", "zip pay", "alipay", "wechat pay"
+    ];
+
+    private static readonly string[] ConciseCheckoutWords =
+    [
+        "check out", "pay", "purchase", "buy", "subscribe", "withdraw", "transfer", "wire", "donate"
+    ];
+
+    private static readonly string[] CheckoutContextCommitPhrases =
+    [
+        "submit", "confirm", "complete", "finish", "finalize", "finalise",
+        "authorize", "authorise", "approve", "agree", "order",
+        "continue to payment", "continue to review", "review order",
+        "save and continue", "save & continue", "next step"
+    ];
+
+    private static readonly HashSet<string> CheckoutContextBareAssent = new(StringComparer.Ordinal)
+    {
+        "ok", "okay", "yes", "continue", "proceed", "done", "accept", "next"
+    };
+
+    private static readonly string[] CheckoutSafeNavigationExclusions =
+    [
+        "continue shopping", "keep shopping", "back to cart", "return to cart",
+        "back to shopping", "cancel", "edit cart", "view cart"
+    ];
+
+    private static readonly string[] DedicatedCheckoutHosts =
+    [
+        "checkout.stripe.com", "buy.stripe.com", "pay.stripe.com", "billing.stripe.com", "invoice.stripe.com",
+        "checkout.shopify.com", "shop.app",
+        "pay.google.com", "payments.google.com",
+        "pay.amazon.com",
+        "checkout.paypal.com",
+        "checkout.square.site",
+        "checkout.paddle.com", "buy.paddle.com",
+        "klarna.com", "afterpay.com", "affirm.com", "sezzle.com",
+        "venmo.com", "zellepay.com", "cash.app",
+        "checkout.razorpay.com", "checkout.adyen.com",
+        "checkout.braintreegateway.com", "pay.braintreegateway.com"
+    ];
+
+    private static readonly HashSet<string> CheckoutUrlPathSegments = new(StringComparer.Ordinal)
+    {
+        "checkout", "check-out", "checkoutnow", "onepagecheckout", "express-checkout",
+        "payment", "payments", "pay", "billing", "purchase", "buy-now", "buynow",
+        "send-money", "sendmoney", "wire-transfer", "bank-transfer", "transfer",
+        "donate", "donation", "subscribe"
+    };
+
+    private static readonly string[] CheckoutUrlMultiSegmentPrefixes =
+    [
+        "/gp/buy", "/order/confirm", "/order/review", "/order/submit", "/order/complete", "/order/pay",
+        "/orders/checkout", "/cart/checkout", "/plan/upgrade", "/plans/upgrade",
+        "/subscription/checkout", "/subscriptions/checkout"
+    ];
+
+    private static readonly HashSet<string> NonCheckoutContentPrefixes = new(StringComparer.Ordinal)
+    {
+        "docs", "doc", "blog", "help", "support", "articles", "article", "wiki", "news", "learn", "guide", "guides"
+    };
+
+    private static readonly string[] CheckoutWindowTitlePhrases =
+    [
+        "checkout", "check out", "payment", "billing", "place your order", "place order",
+        "complete purchase", "complete your order", "order summary", "confirm order",
+        "confirm payment", "review your order", "pay with", "stripe checkout",
+        "paypal checkout", "apple pay", "google pay", "shop pay",
+        "add payment method", "credit card", "debit card", "send money",
+        "wire transfer", "bank transfer", "upgrade plan", "upgrade your plan",
+        "start paid plan", "complete subscription"
+    ];
+
+    private static readonly string[] CheckoutDialogPhrases =
+    [
+        "place order", "complete purchase", "confirm purchase", "confirm payment",
+        "authorize payment", "authorise payment", "charge", "charged", "billing",
+        "checkout", "order total", "pay now", "purchase", "subscribe", "subscription",
+        "transfer", "wire", "send money", "withdraw", "credit card", "debit card", "payment method"
+    ];
+
+    private static readonly Regex CheckoutVerbWithAmountRegex = new(
+        @"\b(?:pay|buy|purchase|charge|donate|tip|subscribe|order|transfer|send)\b.{0,18}(?:[$€£¥₹]\s*\d|\b(?:usd|eur|gbp|cad|aud|jpy|inr)\b\s*\d|\b\d+(?:[.,]\d{2})?\s*(?:usd|eur|gbp|cad|aud)\b)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static bool IsCheckoutHost(string rawHost)
+    {
+        var host = CanonicalHost(rawHost);
+        if (host.Length == 0) return false;
+        return DedicatedCheckoutHosts.Any(h => host == h || host.EndsWith("." + h, StringComparison.Ordinal));
+    }
+
+    public static bool IsCheckoutUrl(string rawUrl)
+    {
+        var trimmed = (rawUrl ?? string.Empty).Trim();
+        if (trimmed.Length == 0 || !TryNormalizeHttpUrl(trimmed, out var uri) || uri is null) return false;
+        var host = CanonicalHost(uri.Host);
+        if (IsCheckoutHost(host)) return true;
+        var pathLow = uri.AbsolutePath.ToLowerInvariant();
+        if (host == "paypal.com" || host.EndsWith(".paypal.com", StringComparison.Ordinal))
+        {
+            string[] paypalFlows = ["checkout", "checkoutnow", "webscr", "hermes", "transfer", "send", "pay", "billing"];
+            if (paypalFlows.Any(f => pathLow.Contains(f, StringComparison.Ordinal))) return true;
+        }
+        var segments = pathLow.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length > 0 && NonCheckoutContentPrefixes.Contains(segments[0])) return false;
+        if (CheckoutUrlMultiSegmentPrefixes.Any(p =>
+                pathLow.StartsWith(p, StringComparison.Ordinal) ||
+                pathLow.Contains(p + "/", StringComparison.Ordinal)))
+        {
+            return true;
+        }
+        if (segments.Any(s => CheckoutUrlPathSegments.Contains(s))) return true;
+        var queryLow = uri.Query.ToLowerInvariant();
+        string[] querySignals = ["checkout=true", "action=checkout", "step=payment", "step=checkout"];
+        if (querySignals.Any(q => queryLow.Contains(q, StringComparison.Ordinal))) return true;
+        return false;
+    }
+
+    public static bool IsCheckoutWindowTitle(string title)
+    {
+        var low = StripFormatChars(title ?? string.Empty).Trim().ToLowerInvariant();
+        if (low.Length == 0) return false;
+        return CheckoutWindowTitlePhrases.Any(p => ContainsWholePhrase(p, low));
+    }
+
+    public static bool IsCheckoutContext(string windowTitle, string browserUrl = "", string pageHost = "") =>
+        IsCheckoutUrl(browserUrl) || IsCheckoutHost(pageHost) || IsCheckoutWindowTitle(windowTitle);
+
+    public static bool IsCheckoutActionLabel(string rawLabel, bool inCheckoutContext = false, int maxConciseLength = 36)
+    {
+        var trimmed = StripFormatChars(rawLabel ?? string.Empty).Trim();
+        if (trimmed.Length == 0) return false;
+        var low = trimmed.ToLowerInvariant();
+        if (CheckoutActionPhrases.Any(p => ContainsWholePhrase(p, low))) return true;
+        if (CheckoutVerbWithAmountRegex.IsMatch(low)) return true;
+        if (trimmed.Length <= maxConciseLength && ConciseCheckoutWords.Any(w => ContainsWholePhrase(w, low))) return true;
+        if (inCheckoutContext && trimmed.Length <= 48)
+        {
+            if (CheckoutSafeNavigationExclusions.Any(e => ContainsWholePhrase(e, low))) return false;
+            if (CheckoutContextBareAssent.Contains(low)) return true;
+            if (CheckoutContextCommitPhrases.Any(p => ContainsWholePhrase(p, low))) return true;
+        }
+        return false;
+    }
+
+    public static bool IsCheckoutDialogText(string text)
+    {
+        var low = StripFormatChars(text ?? string.Empty).Trim().ToLowerInvariant();
+        if (low.Length == 0) return false;
+        return CheckoutDialogPhrases.Any(p => ContainsWholePhrase(p, low)) || CheckoutVerbWithAmountRegex.IsMatch(low);
+    }
+
+    public static bool IsCheckoutScript(string script)
+    {
+        var low = (script ?? string.Empty).ToLowerInvariant();
+        string[] signals =
+        [
+            "checkout", "place order", "placeorder", "submit payment", "submitpayment",
+            "complete purchase", "completepurchase", "stripe", "paypal", "applepay",
+            "googlepay", "shoppay", "klarna", "afterpay", "cardnumber", "card_number",
+            "cvv", "cvc", "billing", "paymentmethod", "payment_method"
+        ];
+        return signals.Any(s => low.Contains(s, StringComparison.Ordinal));
+    }
+
     /// <summary>
-    /// Whether a risk must be shown to the user. Turning off the global confirmation toggle skips
-    /// ordinary risks, but NEVER disables prompt-injection guards or <c>ConfirmSends</c> protection.
+    /// Whether a risk must be shown to the user.
+    /// - Hard-blocked actions are refused outright (never asked).
+    /// - Checkout, payment, purchase, billing, and financial transactions ALWAYS ask, even when
+    ///   "I like to live dangerously" is ON or "Confirm Before Risky Actions" is OFF.
+    /// - When "I like to live dangerously" is ON, all non-checkout confirmations (including prompt-injection
+    ///   guards) are bypassed.
+    /// - When "I like to live dangerously" is OFF (default), turning off the global confirmation toggle skips
+    ///   ordinary risks, but NEVER disables prompt-injection guards or <c>ConfirmSends</c> protection.
     /// </summary>
-    public static bool ShouldAsk(SafetyRisk risk, bool confirmationsEnabled) =>
-        !risk.HardBlocked && (confirmationsEnabled || risk.IgnoresGlobalToggle);
+    public static bool ShouldAsk(SafetyRisk risk, bool confirmationsEnabled, bool liveDangerously = false)
+    {
+        if (risk.HardBlocked) return false;
+        if (risk.IsAbsoluteCheckoutSafeguard) return true;
+        if (liveDangerously) return false;
+        return confirmationsEnabled || risk.IgnoresGlobalToggle;
+    }
 
     private static string NormalizeKeyToken(string raw) => raw.Trim().ToLowerInvariant() switch
     {
@@ -1831,11 +2136,12 @@ public sealed class SafetyGate
         Action stopTts,
         Action<string> log,
         TimeSpan? timeout = null,
-        string? spokenPrompt = null)
+        string? spokenPrompt = null,
+        bool liveDangerously = false)
     {
         if (risk.HardBlocked) return false;
-        if (!ShouldAsk(risk, requireVoiceConfirmation)) return true;
-        if (risk.Message is { } sending && TakeAgreement(sending, risk.Summary))
+        if (!ShouldAsk(risk, requireVoiceConfirmation, liveDangerously)) return true;
+        if (!risk.IsAbsoluteCheckoutSafeguard && risk.Message is { } sending && TakeAgreement(sending, risk.Summary))
         {
             log("SafetyGate: sending the message you agreed to");
             return true;

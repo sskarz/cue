@@ -426,7 +426,7 @@ public sealed partial class JarvisOrchestrator
             if (hidden is not null && run.Tracker.SwitchedOff.Contains(hidden) && verdict.Risk is not { HardBlocked: true })
                 return Refuse(run, step, $"not done: {hidden} are switched off for the rest of this task. {OtherWay}");
             if (verdict.Risk is not { } risk) break;
-            if (!risk.HardBlocked && (!SafetyGate.ShouldAsk(risk, _state.RequireVoiceConfirmation) || SafetyGate.RiskKey(risk) == agreed)) break;
+            if (!risk.HardBlocked && (!SafetyGate.ShouldAsk(risk, _state.RequireVoiceConfirmation, _state.LiveDangerously) || (!risk.IsAbsoluteCheckoutSafeguard && SafetyGate.RiskKey(risk) == agreed))) break;
             if (!mayAsk) return StepEnd.Ask;
             // The way through the app itself is still open, and there the user sees what is done. Whoever tries once more to
             // get at something that is never allowed does not get another chance.
@@ -889,7 +889,7 @@ public sealed partial class JarvisOrchestrator
                 excluded, tainted, allowed, frontmostPid: front.Pid, targetPid: hit?.Pid ?? 0, privacyShieldEnabled: shield, outbound: outbound);
             if (Weight(risk) > Weight(worst)) worst = risk;
         }
-        int Weight(SafetyRisk? risk) => risk is null ? 0 : risk.HardBlocked ? 3 : SafetyGate.ShouldAsk(risk, _state.RequireVoiceConfirmation) ? 2 : 1;
+        int Weight(SafetyRisk? risk) => risk is null ? 0 : risk.HardBlocked ? 4 : risk.IsAbsoluteCheckoutSafeguard ? 3 : SafetyGate.ShouldAsk(risk, _state.RequireVoiceConfirmation, _state.LiveDangerously) ? 2 : 1;
 
         Weigh(step.Op is "open_app" or "close_app" ? step with { Target = BrowserUrlHelpers.CanonicalAppName(step.Target ?? string.Empty) } : step,
             names.Skip(2).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? string.Empty);

@@ -145,11 +145,13 @@ public sealed record SafetyRisk(
     string? FullPayload = null,
     double? AutoProceedSeconds = null,
     bool IgnoresGlobalToggle = false,
-    string? Message = null)
+    string? Message = null,
+    bool IsAbsoluteCheckoutSafeguard = false)
 {
     /// <summary>What a command or script is for, in the model's words. Shown to the user, never used to judge the step.</summary>
     public string? Purpose { get; init; }
-    public double? AutoProceedSeconds { get; init; } = HardBlocked ? null : AutoProceedSeconds;
+    public double? AutoProceedSeconds { get; init; } = (HardBlocked || IsAbsoluteCheckoutSafeguard) ? null : AutoProceedSeconds;
+    public bool IgnoresGlobalToggle { get; init; } = IsAbsoluteCheckoutSafeguard || IgnoresGlobalToggle;
     /// <summary>What the user reads when it is not done. A reason for what is never allowed says "Blocked" itself.</summary>
     public string Refusal => HardBlocked ? Reason : $"Blocked: {Reason}";
     public SafetyRisk WithTargetRect(RectD? rect) => this with { TargetRect = rect ?? TargetRect };

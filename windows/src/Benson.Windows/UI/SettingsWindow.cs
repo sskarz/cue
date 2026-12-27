@@ -133,6 +133,7 @@ public sealed class SettingsWindow : Wpf.Window, IDisposable
     private readonly WpfControls.TextBox _addBlockedAppBox;
     private readonly WpfControls.TextBlock _blockedAppsNote;
     private readonly WpfControls.CheckBox _confirmRiskyToggle;
+    private readonly WpfControls.CheckBox _liveDangerouslyToggle;
     private string _lastBlockedAppsCsv = "\0";
 
     // Permissions card
@@ -323,7 +324,7 @@ public sealed class SettingsWindow : Wpf.Window, IDisposable
 
         // 5. Privacy & Safety card (Privacy Shield is always on)
         var privacyCard = BuildPrivacyCard(
-            out _privacySubtitleText, out _blockedAppsWrap, out _addBlockedAppBox, out _blockedAppsNote, out _confirmRiskyToggle);
+            out _privacySubtitleText, out _blockedAppsWrap, out _addBlockedAppBox, out _blockedAppsNote, out _confirmRiskyToggle, out _liveDangerouslyToggle);
         privacyCard.Margin = new Wpf.Thickness(0, 0, 0, 10);
         contentStack.Children.Add(privacyCard);
 
@@ -744,6 +745,7 @@ public sealed class SettingsWindow : Wpf.Window, IDisposable
                 RebuildBlockedAppsChips();
             }
             _confirmRiskyToggle.IsChecked = _appState.RequireVoiceConfirmation;
+            _liveDangerouslyToggle.IsChecked = _appState.LiveDangerously;
 
             // Permissions
             var perms = _appState.Permissions;
@@ -1667,7 +1669,8 @@ public sealed class SettingsWindow : Wpf.Window, IDisposable
         out WpfControls.WrapPanel blockedWrap,
         out WpfControls.TextBox addBlockedBox,
         out WpfControls.TextBlock blockedNote,
-        out WpfControls.CheckBox confirmToggle)
+        out WpfControls.CheckBox confirmToggle,
+        out WpfControls.CheckBox liveDangerouslyToggle)
     {
         var stack = new WpfControls.StackPanel { Orientation = WpfControls.Orientation.Vertical };
 
@@ -1718,6 +1721,14 @@ public sealed class SettingsWindow : Wpf.Window, IDisposable
             on => { if (!_isSyncing) _appState.RequireVoiceConfirmation = on; });
         confirmToggle = cfCb;
         stack.Children.Add(cfRow);
+
+        var (ldRow, ldCb, _) = MakeToggleRow(
+            "I like to live dangerously",
+            "Removes routine safeguards and confirmations, including after web content. Checkout, payment, purchase, and financial transactions always remain an absolute safeguard.",
+            _appState.LiveDangerously,
+            on => { if (!_isSyncing) _appState.LiveDangerously = on; });
+        liveDangerouslyToggle = ldCb;
+        stack.Children.Add(ldRow);
 
         return WpfHelpers.MakeSectionCard("Privacy & Safety", stack);
     }
@@ -2682,6 +2693,7 @@ public sealed class SettingsWindow : Wpf.Window, IDisposable
             ("mic_selection", string.IsNullOrWhiteSpace(_appState.SelectedAudioInputDeviceId) ? "system_default" : "custom_device"),
             ("background_mode", _appState.BackgroundModeEnabled ? "on" : "off"),
             ("confirm_risky_actions", _appState.RequireVoiceConfirmation ? "on" : "off"),
+            ("live_dangerously", _appState.LiveDangerously ? "on" : "off"),
             ("hidden_sites", SensitiveSites.UserSites(_appState.ExcludedEntries()).Count.ToString(CultureInfo.InvariantCulture)),
             ("browser_hidden_for_site", SensitiveSiteGuard.Shared.HiddenBrowsers.Count > 0 ? "yes" : "no"),
             ("openai_terra_vision", _appState.UseOpenAITerraForVision ? "on" : "off"),

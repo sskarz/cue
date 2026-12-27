@@ -17,6 +17,13 @@ public static class AgentCoreSettings
     public static bool ConfirmSends(AppSettings settings) =>
         settings?.RequireVoiceConfirmation ?? true;
 
+    /// <summary>
+    /// "I like to live dangerously": opt-in mode (default OFF) that removes routine safeguards EXCEPT
+    /// checkout, payment, purchase, and financial transactions, which always remain an absolute safeguard.
+    /// </summary>
+    public static bool LiveDangerously(AppSettings settings) =>
+        settings?.LiveDangerously ?? false;
+
     /// <summary>Always on.</summary>
     public static bool GuardUnrequestedLinks(AppSettings settings) => true;
 

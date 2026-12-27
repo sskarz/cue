@@ -663,6 +663,21 @@ public sealed class AppState : INotifyPropertyChanged
             OnPropertyChanged(nameof(ConfirmSends));
         }
     }
+    /// <summary>
+    /// "I like to live dangerously": opt-in mode (default OFF) that removes routine safeguards EXCEPT
+    /// checkout, payment, purchase, and financial transactions, which always remain an absolute safeguard.
+    /// </summary>
+    public bool LiveDangerously
+    {
+        get => _settings.LiveDangerously;
+        set
+        {
+            if (_settings.LiveDangerously == value) return;
+            _settings.LiveDangerously = value;
+            Persist();
+            OnPropertyChanged();
+        }
+    }
     public bool HasCompletedOnboarding { get => _settings.HasCompletedOnboarding; set { if (_settings.HasCompletedOnboarding != value) { _settings.HasCompletedOnboarding = value; Persist(); OnPropertyChanged(); } } }
     public bool VoicePackPendingFromSetup { get => _settings.VoicePackPendingFromSetup; set { if (_settings.VoicePackPendingFromSetup != value) { _settings.VoicePackPendingFromSetup = value; Persist(); OnPropertyChanged(); } } }
     public PushToTalkTrigger PushToTalkTrigger { get => _settings.PushToTalkTrigger; set { if (_settings.PushToTalkTrigger != value) { _settings.PushToTalkTrigger = value; Persist(); OnPropertyChanged(); } } }

@@ -4582,7 +4582,8 @@ public sealed partial class JarvisOrchestrator : IDisposable
             msg => { if (_state.VoiceReplyChoice != DarianVoiceChoice.Off) _tts.Speak(msg, _state.VoiceReplyChoice, _setMicMuted); },
             _tts.Stop,
             _state.AppendLog,
-            spokenPrompt: spokenPrompt);
+            spokenPrompt: spokenPrompt,
+            liveDangerously: _state.LiveDangerously);
 
     private static string NormalizeCmd(string s) =>
         string.Join(" ", s.ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

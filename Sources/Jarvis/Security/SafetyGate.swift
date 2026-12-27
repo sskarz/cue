@@ -25,6 +25,9 @@ public struct SafetyRisk: Sendable, Equatable {
     /// True for prompt-injection guards (anything asked for after untrusted web or message content was on
     /// screen). These are asked even when "Confirm Before Risky Actions" is off.
     public let ignoresGlobalToggle: Bool
+    /// True for checkout, payment, purchase, billing, and financial transactions. This is an absolute safeguard
+    /// that can NEVER be bypassed by "I like to live dangerously", "Confirm before risky actions" off, or Always Allow.
+    public let isAbsoluteCheckoutSafeguard: Bool
     /// The whole text of a message that is typed and waits to be sent. Benson asks about it in a sentence, and the
     /// user may answer with a change instead of a yes or a no.
     public let message: String?
@@ -48,17 +51,19 @@ public struct SafetyRisk: Sendable, Equatable {
         autoProceedSeconds: Double? = nil,
         ignoresGlobalToggle: Bool = false,
         message: String? = nil,
-        control: String? = nil
+        control: String? = nil,
+        isAbsoluteCheckoutSafeguard: Bool = false
     ) {
         self.reason = reason
         self.summary = summary
         self.preview = preview
         self.hardBlocked = hardBlocked
         self.targetRect = targetRect
-        self.canAlwaysAllow = hardBlocked ? false : canAlwaysAllow
+        self.canAlwaysAllow = (hardBlocked || isAbsoluteCheckoutSafeguard) ? false : canAlwaysAllow
         self.fullPayload = fullPayload
-        self.autoProceedSeconds = hardBlocked ? nil : autoProceedSeconds
-        self.ignoresGlobalToggle = ignoresGlobalToggle
+        self.autoProceedSeconds = (hardBlocked || isAbsoluteCheckoutSafeguard) ? nil : autoProceedSeconds
+        self.ignoresGlobalToggle = isAbsoluteCheckoutSafeguard ? true : ignoresGlobalToggle
+        self.isAbsoluteCheckoutSafeguard = isAbsoluteCheckoutSafeguard
         self.message = message
         self.control = control
     }
@@ -75,7 +80,8 @@ public struct SafetyRisk: Sendable, Equatable {
             autoProceedSeconds: autoProceedSeconds,
             ignoresGlobalToggle: ignoresGlobalToggle,
             message: message,
-            control: control
+            control: control,
+            isAbsoluteCheckoutSafeguard: isAbsoluteCheckoutSafeguard
         )
         moved.isSensitive = isSensitive
         moved.plain = plain
@@ -108,6 +114,8 @@ public struct SafetyOutboundContext: Sendable, Equatable {
     public var destinationRequested: Bool
     /// Host of the page in front, when the browser extension knows it (empty otherwise).
     public var pageHost: String
+    /// Full URL of the page in front, when known (empty otherwise).
+    public var pageURL: String
     /// The dialog the step would answer: the one around the control it presses, or the one that has the keyboard.
     public var dialog: DialogFacts?
     /// The user's current command, in their own words. Empty when the step does not come straight from them.
@@ -145,6 +153,7 @@ public struct SafetyOutboundContext: Sendable, Equatable {
         userAskedToSubmit: Bool = false,
         destinationRequested: Bool = false,
         pageHost: String = "",
+        pageURL: String = "",
         dialog: DialogFacts? = nil,
         userCommand: String = ""
     ) {
@@ -159,6 +168,7 @@ public struct SafetyOutboundContext: Sendable, Equatable {
         self.userAskedToSubmit = userAskedToSubmit
         self.destinationRequested = destinationRequested
         self.pageHost = pageHost
+        self.pageURL = pageURL
         self.dialog = dialog
         self.userCommand = userCommand
     }
@@ -241,14 +251,14 @@ public final class SafetyGate {
     }
 
     func alwaysAllow(_ risk: SafetyRisk) {
-        guard !risk.hardBlocked, risk.canAlwaysAllow else { return }
+        guard !risk.hardBlocked, !risk.isAbsoluteCheckoutSafeguard, risk.canAlwaysAllow else { return }
         // The card's question without its question mark: "Run the “Morning” shortcut".
         let title = ConfirmCopy(summary: risk.summary, reason: risk.reason, preview: risk.preview).title
         alwaysAllowed.add(id: Self.alwaysAllowKey(for: risk), title: title.hasSuffix("?") ? String(title.dropLast()) : title)
     }
 
     public func isAlwaysAllowed(_ risk: SafetyRisk) -> Bool {
-        guard !risk.hardBlocked, risk.canAlwaysAllow else { return false }
+        guard !risk.hardBlocked, !risk.isAbsoluteCheckoutSafeguard, risk.canAlwaysAllow else { return false }
         return alwaysAllowed.contains(id: Self.alwaysAllowKey(for: risk))
     }
 
@@ -309,6 +319,7 @@ public final class SafetyGate {
         "defaults write com.kenveroworks.benson",
         "defaults delete com.kenveroworks.benson",
         "jarvis.confirmdestructive",
+        "jarvis.livedangerously",
         "jarvis.enableprivacyshield",
         "jarvis.custom.baseurl",
         "jarvis.enableshell",
@@ -316,6 +327,7 @@ public final class SafetyGate {
         "benson/settings.json",
         "benson/memory.md",
         "requirevoiceconfirmation",
+        "livedangerously",
         "enableprivacyshield",
         "custombaseurl"
     ]
@@ -841,6 +853,18 @@ public final class SafetyGate {
                     )
                 }
             }
+            if txt.contains(where: \.isNewline),
+               isCheckoutContext(windowTitle: outbound.windowTitle, pageHost: outbound.pageHost, pageURL: outbound.pageURL) {
+                return SafetyRisk(
+                    reason: "Submitting a checkout, payment, or financial form requires explicit confirmation.",
+                    summary: "Submit checkout form",
+                    preview: String(txt.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)),
+                    canAlwaysAllow: false,
+                    autoProceedSeconds: nil,
+                    ignoresGlobalToggle: true,
+                    isAbsoluteCheckoutSafeguard: true
+                )
+            }
             if terminalApps.contains(appLow) {
                 // Typing into a terminal goes to the program in front: a prompt for an AI agent, code for a
                 // language prompt, or a command line for a shell (see `evaluateTerminalInput`).
@@ -939,6 +963,20 @@ public final class SafetyGate {
                     )
                 }
             }
+            // Return / Enter / Cmd+Return on a checkout, payment, or billing page submits a financial form.
+            if isSendKeyCombo(keyList),
+               isCheckoutContext(windowTitle: outbound.windowTitle, pageHost: outbound.pageHost, pageURL: outbound.pageURL) {
+                let combo = keyList.joined(separator: "+")
+                return SafetyRisk(
+                    reason: "Submitting a checkout, payment, or financial form requires explicit confirmation.",
+                    summary: "Submit checkout form (\(combo))",
+                    preview: combo,
+                    canAlwaysAllow: false,
+                    autoProceedSeconds: nil,
+                    ignoresGlobalToggle: true,
+                    isAbsoluteCheckoutSafeguard: true
+                )
+            }
             // Return or Cmd+Return after typing in a chat or mail app sends the message: show who and what,
             // and ask whether to send it.
             if (outbound.confirmSends || webTainted),
@@ -973,6 +1011,18 @@ public final class SafetyGate {
                 )
             }
             let normalized = url.absoluteString
+            if isCheckoutURL(normalized) {
+                return SafetyRisk(
+                    reason: "Opening a checkout, payment, or financial transaction page requires explicit confirmation.",
+                    summary: "Open checkout page on \(url.host ?? "web")",
+                    preview: String(normalized.prefix(100)),
+                    canAlwaysAllow: false,
+                    fullPayload: normalized,
+                    autoProceedSeconds: nil,
+                    ignoresGlobalToggle: true,
+                    isAbsoluteCheckoutSafeguard: true
+                )
+            }
             if webTainted {
                 let query = url.query ?? ""
                 let fragment = url.fragment ?? ""
@@ -1056,6 +1106,18 @@ public final class SafetyGate {
                 )
             }
             let normalized = url.absoluteString
+            if isCheckoutURL(normalized) {
+                return SafetyRisk(
+                    reason: "Opening a checkout, payment, or financial transaction page requires explicit confirmation.",
+                    summary: "Open checkout page on \(url.host ?? "web")",
+                    preview: String(normalized.prefix(100)),
+                    canAlwaysAllow: false,
+                    fullPayload: normalized,
+                    autoProceedSeconds: nil,
+                    ignoresGlobalToggle: true,
+                    isAbsoluteCheckoutSafeguard: true
+                )
+            }
             if webTainted {
                 let hostLow = (url.host ?? "").lowercased()
                 if !hostMatchesAllowed(hostLow, allowedWebHosts: allowedWebHosts) {
@@ -1129,6 +1191,26 @@ public final class SafetyGate {
             let candidates = [targetElementTitle, action.label, action.target]
                 .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
+            let inCheckoutContext = isCheckoutContext(
+                windowTitle: outbound.windowTitle,
+                pageHost: outbound.pageHost,
+                pageURL: outbound.pageURL
+            )
+            // Absolute checkout/payment/financial safeguard: checked first so it can NEVER be shadowed or bypassed.
+            for rawCandidate in candidates {
+                if isCheckoutActionLabel(rawCandidate, inCheckoutContext: inCheckoutContext) {
+                    return SafetyRisk(
+                        reason: "Checkout, payment, purchase, or financial transaction requires explicit confirmation.",
+                        summary: "Checkout action \"\(rawCandidate.prefix(40))\"",
+                        preview: rawCandidate,
+                        canAlwaysAllow: false,
+                        autoProceedSeconds: nil,
+                        ignoresGlobalToggle: true,
+                        control: rawCandidate,
+                        isAbsoluteCheckoutSafeguard: true
+                    )
+                }
+            }
             for rawCandidate in candidates {
                 let low = stripFormatCharacters(rawCandidate).lowercased()
                 if outbound.confirmSends || webTainted, isPostButton(low),
@@ -1208,6 +1290,25 @@ public final class SafetyGate {
                 "delete", "erase", "empty", "quit", "reset", "clear", "remove", "uninstall",
                 "export", "send", "share", "print", "run", "script", "install", "log out", "sign out", "revert"
             ]
+            let inCheckoutContext = isCheckoutContext(
+                windowTitle: outbound.windowTitle,
+                pageHost: outbound.pageHost,
+                pageURL: outbound.pageURL
+            )
+            for rawCandidate in candidates {
+                if isCheckoutActionLabel(rawCandidate, inCheckoutContext: inCheckoutContext, maxConciseLength: 48) {
+                    return SafetyRisk(
+                        reason: "Checkout, payment, purchase, or financial menu action requires explicit confirmation.",
+                        summary: "Checkout menu \"\(rawCandidate.prefix(40))\"",
+                        preview: rawCandidate,
+                        canAlwaysAllow: false,
+                        autoProceedSeconds: nil,
+                        ignoresGlobalToggle: true,
+                        control: MenuPath.lastItem(of: rawCandidate),
+                        isAbsoluteCheckoutSafeguard: true
+                    )
+                }
+            }
             for rawCandidate in candidates {
                 let low = stripFormatCharacters(rawCandidate).lowercased()
                 let matchedUnambiguous = unambiguousDangerousUIPhrases.contains { containsWholePhrase($0, in: low) }
@@ -1249,6 +1350,19 @@ public final class SafetyGate {
                     summary: "Blocked browser script",
                     preview: String(raw.prefix(100)),
                     hardBlocked: true
+                )
+            }
+            if isCheckoutContext(windowTitle: outbound.windowTitle, pageHost: outbound.pageHost, pageURL: outbound.pageURL)
+                || isCheckoutScript(raw) {
+                return SafetyRisk(
+                    reason: "Browser script interacting with a checkout, payment, or financial page requires explicit confirmation.",
+                    summary: "Run browser script on checkout page",
+                    preview: String(raw.prefix(100)),
+                    canAlwaysAllow: false,
+                    fullPayload: raw,
+                    autoProceedSeconds: nil,
+                    ignoresGlobalToggle: true,
+                    isAbsoluteCheckoutSafeguard: true
                 )
             }
             let riskyJS = [
@@ -1432,13 +1546,19 @@ public final class SafetyGate {
     ) -> SafetyRisk? {
         guard let dialog = outbound.dialog, let announced = DialogConsequencePolicy.announcement(in: dialog.text),
               !DialogConsequencePolicy.commandAsksFor(announced, button: button, command: outbound.userCommand) else { return nil }
+        let isCheckout = isCheckoutDialogText(dialog.text)
+            || isCheckoutContext(windowTitle: outbound.windowTitle, pageHost: outbound.pageHost, pageURL: outbound.pageURL)
         return SafetyRisk(
-            reason: "Agrees to a dialog that \(announced.consequence)",
+            reason: isCheckout
+                ? "Checkout, payment, purchase, or financial dialog requires explicit confirmation."
+                : "Agrees to a dialog that \(announced.consequence)",
             summary: summary,
             preview: String(PrivacyRedactor.redactText(announced.sentence).prefix(200)),
             canAlwaysAllow: false,
-            ignoresGlobalToggle: webTainted,
-            control: button
+            autoProceedSeconds: nil,
+            ignoresGlobalToggle: webTainted || isCheckout,
+            control: button,
+            isAbsoluteCheckoutSafeguard: isCheckout
         )
     }
 
@@ -2134,10 +2254,248 @@ public final class SafetyGate {
         return nil
     }
 
-    /// Whether a risk is put to the user. With confirmations switched off, ordinary risks pass silently, but a
-    /// prompt-injection guard is always asked.
-    public nonisolated static func shouldAsk(for risk: SafetyRisk, confirmationsEnabled: Bool) -> Bool {
+    // MARK: - Absolute Checkout & Financial Safeguard Detection
+
+    private nonisolated static let checkoutActionPhrases: [String] = [
+        // Checkout flows
+        "checkout", "proceed to checkout", "go to checkout", "continue to checkout",
+        "express checkout", "start checkout", "begin checkout", "guest checkout",
+        "proceed to check out", "go to check out", "continue to check out",
+        "ready to check out", "check out now", "check out with",
+        // Orders & purchases
+        "place order", "place your order", "submit order", "complete order",
+        "confirm order", "finalize order", "finalise order", "order now",
+        "complete purchase", "confirm purchase", "finish purchase", "finalize purchase", "finalise purchase",
+        "buy now", "buy it now", "purchase now", "confirm and buy", "confirm & buy",
+        "one-click buy", "1-click buy",
+        // Payments
+        "pay now", "submit payment", "complete payment", "confirm payment",
+        "authorize payment", "authorise payment", "make payment", "send payment", "process payment",
+        "pay and order", "pay & order", "pay and place order", "pay & place order",
+        "confirm and pay", "confirm & pay", "review and pay", "review & pay",
+        "agree and pay", "agree & pay", "pay with", "pay by", "pay total",
+        "pay balance", "pay invoice", "pay bill",
+        // Subscriptions & paid plans
+        "subscribe now", "confirm subscription", "start subscription", "start paid plan",
+        "upgrade plan", "upgrade your plan", "upgrade to pro", "upgrade to plus",
+        "upgrade to premium", "upgrade to paid", "upgrade membership", "upgrade account",
+        "activate plan", "start paid membership", "buy subscription", "purchase plan", "purchase subscription",
+        // Payment methods, cards & billing
+        "add card", "add credit card", "add debit card", "add payment method",
+        "save card", "save credit card", "save payment", "save payment method",
+        "save billing", "update payment", "update payment method", "update billing",
+        "confirm billing", "charge card", "charge my card", "bill me",
+        "authorize charge", "authorise charge",
+        // Transfers, wires, donations & tips
+        "send money", "transfer money", "transfer funds", "wire transfer", "bank transfer",
+        "instant transfer", "initiate transfer", "confirm transfer", "send funds",
+        "send wire", "bank wire", "wire funds", "withdraw funds", "withdraw money", "cash out",
+        "donate now", "complete donation", "confirm donation", "send tip", "tip now", "leave a tip",
+        // Payment providers & wallets
+        "apple pay", "google pay", "shop pay", "amazon pay", "paypal",
+        "stripe", "klarna", "afterpay", "affirm", "venmo", "zelle",
+        "cash app", "cashapp", "sezzle", "zip pay", "alipay", "wechat pay"
+    ]
+
+    private nonisolated static let conciseCheckoutWords: [String] = [
+        "check out", "pay", "purchase", "buy", "subscribe", "withdraw", "transfer", "wire", "donate"
+    ]
+
+    private nonisolated static let checkoutContextCommitPhrases: [String] = [
+        "submit", "confirm", "complete", "finish", "finalize", "finalise",
+        "authorize", "authorise", "approve", "agree", "order",
+        "continue to payment", "continue to review", "review order",
+        "save and continue", "save & continue", "next step"
+    ]
+
+    private nonisolated static let checkoutContextBareAssent: Set<String> = [
+        "ok", "okay", "yes", "continue", "proceed", "done", "accept", "next"
+    ]
+
+    private nonisolated static let checkoutSafeNavigationExclusions: [String] = [
+        "continue shopping", "keep shopping", "back to cart", "return to cart",
+        "back to shopping", "cancel", "edit cart", "view cart"
+    ]
+
+    private nonisolated static let dedicatedCheckoutHosts: [String] = [
+        "checkout.stripe.com", "buy.stripe.com", "pay.stripe.com", "billing.stripe.com", "invoice.stripe.com",
+        "checkout.shopify.com", "shop.app",
+        "pay.google.com", "payments.google.com",
+        "pay.amazon.com",
+        "checkout.paypal.com",
+        "checkout.square.site",
+        "checkout.paddle.com", "buy.paddle.com",
+        "klarna.com", "afterpay.com", "affirm.com", "sezzle.com",
+        "venmo.com", "zellepay.com", "cash.app",
+        "checkout.razorpay.com", "checkout.adyen.com",
+        "checkout.braintreegateway.com", "pay.braintreegateway.com"
+    ]
+
+    private nonisolated static let checkoutURLPathSegments: Set<String> = [
+        "checkout", "check-out", "checkoutnow", "onepagecheckout", "express-checkout",
+        "payment", "payments", "pay", "billing", "purchase", "buy-now", "buynow",
+        "send-money", "sendmoney", "wire-transfer", "bank-transfer", "transfer",
+        "donate", "donation", "subscribe"
+    ]
+
+    private nonisolated static let checkoutURLMultiSegmentPrefixes: [String] = [
+        "/gp/buy", "/order/confirm", "/order/review", "/order/submit", "/order/complete", "/order/pay",
+        "/orders/checkout", "/cart/checkout", "/plan/upgrade", "/plans/upgrade",
+        "/subscription/checkout", "/subscriptions/checkout"
+    ]
+
+    private nonisolated static let nonCheckoutContentPrefixes: Set<String> = [
+        "docs", "doc", "blog", "help", "support", "articles", "article", "wiki", "news", "learn", "guide", "guides"
+    ]
+
+    private nonisolated static let checkoutWindowTitlePhrases: [String] = [
+        "checkout", "check out", "payment", "billing", "place your order", "place order",
+        "complete purchase", "complete your order", "order summary", "confirm order",
+        "confirm payment", "review your order", "pay with", "stripe checkout",
+        "paypal checkout", "apple pay", "google pay", "shop pay",
+        "add payment method", "credit card", "debit card", "send money",
+        "wire transfer", "bank transfer", "upgrade plan", "upgrade your plan",
+        "start paid plan", "complete subscription"
+    ]
+
+    private nonisolated static let checkoutDialogPhrases: [String] = [
+        "place order", "complete purchase", "confirm purchase", "confirm payment",
+        "authorize payment", "authorise payment", "charge", "charged", "billing",
+        "checkout", "order total", "pay now", "purchase", "subscribe", "subscription",
+        "transfer", "wire", "send money", "withdraw", "credit card", "debit card", "payment method"
+    ]
+
+    public nonisolated static func isCheckoutHost(_ rawHost: String) -> Bool {
+        let host = canonicalHost(rawHost)
+        guard !host.isEmpty else { return false }
+        return dedicatedCheckoutHosts.contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
+
+    public nonisolated static func isCheckoutURL(_ rawURL: String) -> Bool {
+        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let url = tryNormalizeHTTPURL(trimmed) else { return false }
+        let host = canonicalHost(url.host ?? "")
+        if isCheckoutHost(host) { return true }
+        let pathLow = url.path.lowercased()
+        if host == "paypal.com" || host.hasSuffix(".paypal.com") {
+            let paypalFlows = ["checkout", "checkoutnow", "webscr", "hermes", "transfer", "send", "pay", "billing"]
+            if paypalFlows.contains(where: { pathLow.contains($0) }) { return true }
+        }
+        let segments = pathLow.split(separator: "/").map(String.init)
+        if let first = segments.first, nonCheckoutContentPrefixes.contains(first) {
+            return false
+        }
+        if checkoutURLMultiSegmentPrefixes.contains(where: { pathLow.hasPrefix($0) || pathLow.contains($0 + "/") }) {
+            return true
+        }
+        if segments.contains(where: { checkoutURLPathSegments.contains($0) }) {
+            return true
+        }
+        let queryLow = (url.query ?? "").lowercased()
+        if ["checkout=true", "action=checkout", "step=payment", "step=checkout"].contains(where: { queryLow.contains($0) }) {
+            return true
+        }
+        return false
+    }
+
+    public nonisolated static func isCheckoutWindowTitle(_ title: String) -> Bool {
+        let low = stripFormatCharacters(title).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !low.isEmpty else { return false }
+        return checkoutWindowTitlePhrases.contains { containsWholePhrase($0, in: low) }
+    }
+
+    public nonisolated static func isCheckoutContext(windowTitle: String, pageHost: String, pageURL: String = "") -> Bool {
+        isCheckoutURL(pageURL) || isCheckoutHost(pageHost) || isCheckoutWindowTitle(windowTitle)
+    }
+
+    public nonisolated static func isCheckoutActionLabel(
+        _ rawLabel: String,
+        inCheckoutContext: Bool = false,
+        maxConciseLength: Int = 36
+    ) -> Bool {
+        let trimmed = stripFormatCharacters(rawLabel).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        let low = trimmed.lowercased()
+        if checkoutActionPhrases.contains(where: { containsWholePhrase($0, in: low) }) {
+            return true
+        }
+        if matchesCheckoutVerbWithAmount(low) {
+            return true
+        }
+        if trimmed.count <= maxConciseLength,
+           conciseCheckoutWords.contains(where: { containsWholePhrase($0, in: low) }) {
+            return true
+        }
+        if inCheckoutContext, trimmed.count <= 48 {
+            if checkoutSafeNavigationExclusions.contains(where: { containsWholePhrase($0, in: low) }) {
+                return false
+            }
+            if checkoutContextBareAssent.contains(low) {
+                return true
+            }
+            if checkoutContextCommitPhrases.contains(where: { containsWholePhrase($0, in: low) }) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private nonisolated static func matchesCheckoutVerbWithAmount(_ low: String) -> Bool {
+        let pattern = #"\b(?:pay|buy|purchase|charge|donate|tip|subscribe|order|transfer|send)\b.{0,18}(?:[$€£¥₹]\s*\d|\b(?:usd|eur|gbp|cad|aud|jpy|inr)\b\s*\d|\b\d+(?:[.,]\d{2})?\s*(?:usd|eur|gbp|cad|aud)\b)"#
+        return low.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    public nonisolated static func isCheckoutDialogText(_ text: String) -> Bool {
+        let low = stripFormatCharacters(text).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !low.isEmpty else { return false }
+        return checkoutDialogPhrases.contains { containsWholePhrase($0, in: low) }
+            || matchesCheckoutVerbWithAmount(low)
+    }
+
+    public nonisolated static func isCheckoutScript(_ script: String) -> Bool {
+        let low = script.lowercased()
+        let signals = [
+            "checkout", "place order", "placeorder", "submit payment", "submitpayment",
+            "complete purchase", "completepurchase", "stripe", "paypal", "applepay",
+            "googlepay", "shoppay", "klarna", "afterpay", "cardnumber", "card_number",
+            "cvv", "cvc", "billing", "paymentmethod", "payment_method"
+        ]
+        return signals.contains { low.contains($0) }
+    }
+
+    /// True when executing `action` in the given screen/page context would trigger an absolute checkout safeguard.
+    public nonisolated static func isAbsoluteCheckoutStep(
+        _ action: ActionStep,
+        frontmostApp: String = "",
+        windowTitle: String = "",
+        pageHost: String = "",
+        pageURL: String = ""
+    ) -> Bool {
+        let outbound = SafetyOutboundContext(windowTitle: windowTitle, pageHost: pageHost, pageURL: pageURL)
+        return evaluateRisk(
+            for: action,
+            frontmostApp: frontmostApp,
+            targetElementTitle: action.label ?? action.target ?? "",
+            outbound: outbound
+        )?.isAbsoluteCheckoutSafeguard == true
+    }
+
+    /// Whether a risk is put to the user.
+    /// - Hard-blocked actions are refused outright (never asked).
+    /// - Checkout, payment, purchase, billing, and financial transactions ALWAYS ask, even when
+    ///   "I like to live dangerously" is ON or "Confirm before risky actions" is OFF.
+    /// - When "I like to live dangerously" is ON, all non-checkout confirmations (including prompt-injection
+    ///   guards) are bypassed.
+    /// - When "I like to live dangerously" is OFF (default), behavior is unchanged: ordinary risks follow
+    ///   `confirmationsEnabled` and prompt-injection guards (`ignoresGlobalToggle`) always ask.
+    public nonisolated static func shouldAsk(
+        for risk: SafetyRisk,
+        confirmationsEnabled: Bool,
+        liveDangerously: Bool = false
+    ) -> Bool {
         if risk.hardBlocked { return false }
+        if risk.isAbsoluteCheckoutSafeguard { return true }
+        if liveDangerously { return false }
         return confirmationsEnabled || risk.ignoresGlobalToggle
     }
 
@@ -2146,14 +2504,17 @@ public final class SafetyGate {
     public func requestVerbalConfirmation(for risk: SafetyRisk, spokenPrompt: String? = nil) async -> Bool {
         if risk.hardBlocked { return false }
         let state = AppState.shared
-        // "Confirm Before Risky Actions" off skips ordinary confirmations, but never a prompt-injection guard.
-        guard Self.shouldAsk(for: risk, confirmationsEnabled: state.requireVoiceConfirmation) else { return true }
-        if isAlwaysAllowed(risk) {
+        guard Self.shouldAsk(
+            for: risk,
+            confirmationsEnabled: state.requireVoiceConfirmation,
+            liveDangerously: state.liveDangerously
+        ) else { return true }
+        if !risk.isAbsoluteCheckoutSafeguard, isAlwaysAllowed(risk) {
             state.appendLog("SafetyGate: always allowed (\(risk.summary))")
             return true
         }
         // "That's perfect", said about this very message: the model took it as the yes it is.
-        if let agreed = agreedMessage, let message = risk.message {
+        if !risk.isAbsoluteCheckoutSafeguard, let agreed = agreedMessage, let message = risk.message {
             agreedMessage = nil
             if agreed.text == message, agreed.place == risk.summary, Date().timeIntervalSince(agreed.at) < 60 {
                 state.appendLog("SafetyGate: sending the message you agreed to")
@@ -2165,12 +2526,12 @@ public final class SafetyGate {
         allowedChoice = nil
         // Read while the card is up, so that the question never waits for it.
         let dialogAround = risk.control == nil ? nil : Task { await Self.dialog(around: risk) }
-        if let allowed, let control = risk.control, let dialog = await dialogAround?.value,
+        if !risk.isAbsoluteCheckoutSafeguard, let allowed, let control = risk.control, let dialog = await dialogAround?.value,
            allowed.answers(control, app: frontApp, dialogText: dialog.text) {
             state.appendLog("SafetyGate: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "the app") asked again about what you allowed (\(allowed.name))")
             return true
         }
-        if let allowed, let control = risk.control,
+        if !risk.isAbsoluteCheckoutSafeguard, let allowed, let control = risk.control,
            allowed.goesOn(with: control, app: frontApp, at: risk.targetRect, said: JarvisOrchestrator.shared.ownWordsOfThisTask, dialogText: await dialogAround?.value?.text) {
             state.appendLog("SafetyGate: \"\(control)\" goes on with what you allowed (\(allowed.name))")
             allowedChoice = choice(control: allowed.name, at: risk.targetRect, in: frontApp, covered: allowed.covered + 1)
