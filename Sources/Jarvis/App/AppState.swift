@@ -730,7 +730,7 @@ public final class AppState: ObservableObject {
     @Published public var updatesAutomatically: Bool {
         didSet { UserDefaults.standard.set(updatesAutomatically, forKey: "jarvis.updatesAutomatically") }
     }
-    /// SWM-Lite (Symbolic World Model Lite) feature toggle for A/B benchmarking. Defaults to `false`.
+    /// SWM-Lite (Symbolic World Model Lite) feature toggle. Defaults to `true` when no preference has been saved.
     @Published public var swmLiteEnabled: Bool {
         didSet { SWMLiteConfig.setEnabled(swmLiteEnabled) }
     }

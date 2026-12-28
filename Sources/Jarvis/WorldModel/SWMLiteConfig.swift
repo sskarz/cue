@@ -2,10 +2,10 @@ import Foundation
 
 /// Runtime configuration for the SWM-Lite (Symbolic World Model Lite) architecture.
 ///
-/// Defaults to `false` so baseline Cue behavior has zero overhead until benchmarked and approved.
+/// Enabled by default. An explicit saved preference or environment value still turns it off.
 /// Toggle via either:
-/// - Environment variable `CUE_SWM_LITE=1` (takes precedence for reproducible A/B benchmark runs)
-/// - `UserDefaults.standard` key `cue.swmLite.enabled`
+/// - Environment variable `CUE_SWM_LITE=1` or `CUE_SWM_LITE=0` (takes precedence for reproducible A/B benchmark runs)
+/// - `UserDefaults.standard` key `cue.swmLite.enabled` (a saved `false` is preserved)
 public enum SWMLiteConfig {
     public static let defaultsKey = "cue.swmLite.enabled"
     public static let envKey = "CUE_SWM_LITE"
@@ -23,7 +23,16 @@ public enum SWMLiteConfig {
         if let overrideValue {
             return overrideValue
         }
-        if let rawEnv = ProcessInfo.processInfo.environment[envKey]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+        return resolveEnabled(
+            environmentValue: ProcessInfo.processInfo.environment[envKey],
+            defaults: .standard
+        )
+    }
+
+    /// Resolves the toggle without the test override: explicit environment, then explicit saved
+    /// preference, then the default (`true`) when nothing has been saved yet.
+    static func resolveEnabled(environmentValue rawEnv: String?, defaults: UserDefaults) -> Bool {
+        if let rawEnv = rawEnv?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
            !rawEnv.isEmpty {
             switch rawEnv {
             case "1", "true", "yes", "on":
@@ -34,7 +43,10 @@ public enum SWMLiteConfig {
                 break
             }
         }
-        return UserDefaults.standard.bool(forKey: defaultsKey)
+        if defaults.object(forKey: defaultsKey) != nil {
+            return defaults.bool(forKey: defaultsKey)
+        }
+        return true
     }
 
     /// True when A/B benchmark telemetry should be recorded (either SWM-Lite is enabled or `CUE_SWM_BENCHMARK=1`).
