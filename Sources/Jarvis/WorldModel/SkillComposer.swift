@@ -278,8 +278,6 @@ public final class SkillComposer: @unchecked Sendable {
         var invokedExecutor = false
         var mayHaveRunAction = false
         var plannerRoutingForbidden = false
-        var verifiedTypedText: String?
-        var lastAcceptedWasFindShortcut = false
 
         for (index, step) in match.steps.enumerated() {
             attempted += 1
@@ -397,33 +395,10 @@ public final class SkillComposer: @unchecked Sendable {
                 for: step, before: obs.before, after: obs.after, diff: obs.diff,
                 stepFailed: !obs.ok, graph: graph, pageURLAfter: obs.pageURLAfter, metrics: nil
             )
-            var accepted = eval
-            if !eval.passed, obs.result == .performed,
-               let typedText = verifiedTypedText,
-               Self.returnConfirmedTypedText(step: step, before: obs.before, after: obs.after, expectedText: typedText) {
-                // Safari and other apps often highlight the match as it is typed. Return then advances
-                // without changing the screen. Accept only when the unchanged digest still proves the
-                // exact query remains in a text field after a verified type_text step.
-                accepted = ContractEvaluation(
-                    actionKind: .pressKey,
-                    passed: true,
-                    reason: "return kept verified typed query in text field"
-                )
-            }
-            metrics.recordContractEvaluation(passed: accepted.passed)
+            metrics.recordContractEvaluation(passed: eval.passed)
 
-            if accepted.passed {
+            if eval.passed {
                 succeeded += 1
-                let followsFindShortcut = lastAcceptedWasFindShortcut
-                if step.op == "type_text", obs.result == .performed, followsFindShortcut,
-                   let after = obs.after,
-                   let expected = step.text?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   Self.digest(after, containsTypedTextInInputField: expected) {
-                    verifiedTypedText = expected
-                } else {
-                    verifiedTypedText = nil
-                }
-                lastAcceptedWasFindShortcut = Self.isFindShortcut(step)
             } else {
                 let continuation: SkillContinuation = (obs.result == .notPerformed && !mayHaveRunAction && !plannerRoutingForbidden)
                     ? .routeToOrdinaryPlanner : .stop
@@ -594,43 +569,6 @@ public final class SkillComposer: @unchecked Sendable {
             if regex.firstMatch(in: value, range: wholeRange) != nil { return false }
         }
         return true
-    }
-
-    // MARK: - Return After Verified Typing
-
-    private static let textInputRoles: Set<String> = ["textfield", "textarea", "combobox", "searchfield"]
-
-    private static func digest(_ digest: ScreenDigest, containsTypedTextInInputField text: String) -> Bool {
-        let expected = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !expected.isEmpty else { return false }
-        return digest.items.contains { item in
-            guard item.isControl, textInputRoles.contains(TargetResolver.normalizedRole(item.role)) else { return false }
-            return item.value.localizedCaseInsensitiveContains(expected)
-        }
-    }
-
-    private static func isFindShortcut(_ step: ActionStep) -> Bool {
-        guard step.op == "hotkey", let keys = step.keys?.map({ $0.lowercased() }) else { return false }
-        let modifiers: Set<String> = ["cmd", "command", "⌘", "ctrl", "control", "⌃"]
-        return keys.contains(where: { modifiers.contains($0) }) && keys.contains("f")
-    }
-
-    private static func isReturnKey(_ step: ActionStep) -> Bool {
-        guard step.op == "key", let key = step.key?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-            return false
-        }
-        return key == "return" || key == "enter"
-    }
-
-    private static func returnConfirmedTypedText(
-        step: ActionStep,
-        before: ScreenDigest?,
-        after: ScreenDigest?,
-        expectedText: String
-    ) -> Bool {
-        guard isReturnKey(step), let before, let after else { return false }
-        guard before == after || ScreenChange.between(before, after).isEmpty else { return false }
-        return digest(after, containsTypedTextInInputField: expectedText)
     }
 
     private static func pruneAlreadySatisfiedSteps(_ steps: [ActionStep], worldState: WorldStateSnapshot?) -> ([ActionStep], Int) {

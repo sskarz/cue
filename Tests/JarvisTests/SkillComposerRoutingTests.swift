@@ -104,9 +104,9 @@ final class SkillComposerRoutingTests: XCTestCase {
         }
     }
 
-    // MARK: - W03 verification: unchanged Return needs strong typed-field evidence
+    // MARK: - W03 verification fails closed on unchanged Return
 
-    func testComposerAcceptsUnchangedReturnOnlyAfterVerifiedQueryInTextField() async {
+    func testComposerFailsClosedOnUnchangedReturnEvenWhenTypedQueryIsInTextField() async {
         let metrics = SWMLiteMetrics(persistURL: nil)
         let taskID = UUID()
         metrics.beginTask(taskID: taskID, command: "Open Safari and search for Harbor", swmEnabled: true)
@@ -155,75 +155,8 @@ final class SkillComposerRoutingTests: XCTestCase {
                 case "type_text":
                     return SkillStepObservation(ok: true, before: ScreenDigest(findBar), after: ScreenDigest(typed))
                 default:
-                    // Safari already highlights "Harbor" while typing; Return leaves the digest unchanged.
+                    // A field holding the query does not prove Safari found or advanced to a match.
                     return SkillStepObservation(ok: true, before: ScreenDigest(typed), after: ScreenDigest(typed))
-                }
-            }
-        )
-
-        XCTAssertEqual(operations, ["open_app", "hotkey", "type_text", "key"])
-        XCTAssertTrue(report.completedAll)
-        XCTAssertEqual(report.continuation, .completed)
-        XCTAssertEqual(report.stepsSucceeded, 4)
-        XCTAssertEqual(metrics.currentTaskSnapshot()?.contractHits, 4)
-        XCTAssertEqual(metrics.currentTaskSnapshot()?.contractMisses, 0)
-        XCTAssertEqual(metrics.currentTaskSnapshot()?.skillComposerHits, 1)
-        XCTAssertEqual(metrics.currentTaskSnapshot()?.skillComposerStepsExecuted, 4)
-    }
-
-    func testComposerStillRejectsUnchangedReturnWhenTypedQueryWasNotProvenInField() async {
-        let metrics = SWMLiteMetrics(persistURL: nil)
-        let taskID = UUID()
-        metrics.beginTask(taskID: taskID, command: "Open Safari and search for Harbor", swmEnabled: true)
-        let composer = SkillComposer(metrics: metrics, includeDefaults: true)
-        guard let match = composer.match(command: "Open Safari and search for Harbor") else {
-            return XCTFail("expected simple built-in match")
-        }
-
-        let textEdit = makeSnapshot(
-            appName: "TextEdit", bundleID: "com.apple.TextEdit", pid: 9002,
-            windowTitle: "w03_a.txt", elements: [], hasPage: false
-        )
-        let page = makeSnapshot(
-            pid: 9001,
-            elements: [makeNode(id: 1, role: "AXStaticText", title: "Codename: Harbor")]
-        )
-        let findBar = makeSnapshot(
-            pid: 9001,
-            elements: [
-                makeNode(id: 1, role: "AXStaticText", title: "Codename: Harbor"),
-                makeNode(id: 2, role: "AXTextField", title: "Find", value: "", isFocused: true)
-            ]
-        )
-        // Some UI changed after typing, so the generic type contract passes, but the query is not
-        // in any text input field. The unchanged Return still has no proof and must fail.
-        let unproven = makeSnapshot(
-            pid: 9001,
-            elements: [
-                makeNode(id: 1, role: "AXStaticText", title: "Codename: Harbor"),
-                makeNode(id: 2, role: "AXTextField", title: "Find", value: "", isFocused: true),
-                makeNode(id: 3, role: "AXStaticText", title: "Searching")
-            ]
-        )
-
-        var operations: [String] = []
-        let report = await composer.execute(
-            match: match,
-            graph: WorldStateGraph(maxAgeSeconds: 60, nowProvider: { 100 }),
-            executeStep: { step in
-                operations.append(step.op)
-                switch step.op {
-                case "open_app":
-                    return SkillStepObservation(
-                        ok: true, before: ScreenDigest(textEdit), after: ScreenDigest(page),
-                        pageURLAfter: "http://127.0.0.1:8791/fixture/docs/release-notes/1.4"
-                    )
-                case "hotkey":
-                    return SkillStepObservation(ok: true, before: ScreenDigest(page), after: ScreenDigest(findBar))
-                case "type_text":
-                    return SkillStepObservation(ok: true, before: ScreenDigest(findBar), after: ScreenDigest(unproven))
-                default:
-                    return SkillStepObservation(ok: true, before: ScreenDigest(unproven), after: ScreenDigest(unproven))
                 }
             }
         )
@@ -237,41 +170,7 @@ final class SkillComposerRoutingTests: XCTestCase {
         XCTAssertEqual(metrics.currentTaskSnapshot()?.contractHits, 3)
         XCTAssertEqual(metrics.currentTaskSnapshot()?.contractMisses, 1)
         XCTAssertEqual(metrics.currentTaskSnapshot()?.skillComposerHits, 0)
-    }
-
-    func testComposerDoesNotApplyReturnFallbackOutsideFindWorkflow() async {
-        let metrics = SWMLiteMetrics(persistURL: nil)
-        let taskID = UUID()
-        metrics.beginTask(taskID: taskID, command: "write Harbor", swmEnabled: true)
-        let composer = SkillComposer(metrics: metrics, includeDefaults: false)
-        composer.register(ComposedSkill(
-            id: "type-then-return", name: "Type and Return",
-            triggerPattern: "write {query}", slots: ["query"],
-            steps: [
-                ParameterizedStep(op: "type_text", textTemplate: "$query"),
-                ParameterizedStep(op: "key", key: "return")
-            ]
-        ))
-        guard let match = composer.match(command: "write Harbor") else { return XCTFail("expected match") }
-        let empty = makeSnapshot(
-            appName: "Notes", bundleID: "com.apple.Notes", pid: 9003,
-            windowTitle: "Note", elements: [makeNode(id: 1, role: "AXTextArea", title: "Body", value: "", isFocused: true)],
-            hasPage: false
-        )
-        let typed = makeSnapshot(
-            appName: "Notes", bundleID: "com.apple.Notes", pid: 9003,
-            windowTitle: "Note", elements: [makeNode(id: 1, role: "AXTextArea", title: "Body", value: "Harbor", isFocused: true)],
-            hasPage: false
-        )
-        let report = await composer.execute(match: match) { step in
-            if step.op == "type_text" {
-                return SkillStepObservation(ok: true, before: ScreenDigest(empty), after: ScreenDigest(typed))
-            }
-            return SkillStepObservation(ok: true, before: ScreenDigest(typed), after: ScreenDigest(typed))
-        }
-        XCTAssertFalse(report.completedAll)
-        XCTAssertEqual(report.failureReason, "key press produced no observable change")
-        XCTAssertEqual(report.continuation, .stop)
+        XCTAssertEqual(metrics.currentTaskSnapshot()?.skillComposerStepsExecuted, 0)
     }
 
     // MARK: - Ordinary planner routing boundary
