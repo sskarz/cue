@@ -32,7 +32,8 @@ final class SkillComposerRoutingTests: XCTestCase {
         pid: pid_t = 1001,
         windowTitle: String = "Version 1.4 Release Notes - Fixture Docs",
         elements: [AXNodeSnapshot] = [],
-        hasPage: Bool = true
+        hasPage: Bool = true,
+        isPartial: Bool = false
     ) -> DesktopContextSnapshot {
         DesktopContextSnapshot(
             appName: appName,
@@ -49,7 +50,7 @@ final class SkillComposerRoutingTests: XCTestCase {
             pageIDs: Set(elements.map(\.id)),
             popupIDs: [],
             popups: [],
-            isPartial: false
+            isPartial: isPartial
         )
     }
 
@@ -75,6 +76,13 @@ final class SkillComposerRoutingTests: XCTestCase {
             "Open Safari and search for Harbor; open Notes",
             "Open Safari and search for Harbor\nopen Notes",
             "Open Safari and search for Harbor and click first result",
+            "Open Safari and search for cats and summarize the results",
+            "Open Safari and search for cats. Summarize the results",
+            "Open Safari and search for cats, summarize the results",
+            "Open Safari and search for cats & summarize the results",
+            "Open Safari and search for cats; summarize the results",
+            "Open Safari and search for cats then summarize the results",
+            "Open Safari and search for cats and dogs",
             "search for Harbor in Safari and open Notes",
             "Open Finder navigate inbox and search for Harbor"
         ]
@@ -88,8 +96,11 @@ final class SkillComposerRoutingTests: XCTestCase {
         let cases: [(command: String, id: String, app: String?, query: String)] = [
             ("Open Safari and search for Harbor", "builtin.open_app_and_search", "Safari", "Harbor"),
             ("open Slack and search for Q3 budget", "builtin.open_app_and_search", "Slack", "Q3 budget"),
-            ("Open Safari and search for cats and dogs", "builtin.open_app_and_search", "Safari", "cats and dogs"),
             ("open Safari and search for 'Alan Turing'", "builtin.open_app_and_search", "Safari", "'Alan Turing'"),
+            ("Open Safari and search for Node.js tutorial", "builtin.open_app_and_search", "Safari", "Node.js tutorial"),
+            ("Open Safari and search for weather?", "builtin.open_app_and_search", "Safari", "weather?"),
+            ("Open Safari and search for 24/7 support", "builtin.open_app_and_search", "Safari", "24/7 support"),
+            ("Open Safari and search for C++", "builtin.open_app_and_search", "Safari", "C++"),
             ("Open Calculator and search 41 * 19", "builtin.open_app_search_short", "Calculator", "41 * 19"),
             ("search for Alan Turing in Safari", "builtin.search_in_app", "Safari", "Alan Turing"),
             ("search for restaurants in Austin in Safari", "builtin.search_in_app", "Safari", "restaurants in Austin")
@@ -173,6 +184,43 @@ final class SkillComposerRoutingTests: XCTestCase {
         XCTAssertEqual(metrics.currentTaskSnapshot()?.skillComposerStepsExecuted, 0)
     }
 
+    // MARK: - Key contract requires fresh complete digest evidence
+
+    func testKeyContractRejectsMissingOrPartialDigestEvidence() {
+        let key = ActionStep(op: "key", key: "return")
+        let before = ScreenDigest(makeSnapshot(windowTitle: "Before", elements: [makeNode(id: 1, role: "AXButton", title: "Go")]))
+        let after = ScreenDigest(makeSnapshot(windowTitle: "After", elements: [makeNode(id: 1, role: "AXButton", title: "Go")]))
+        let partial = ScreenDigest(makeSnapshot(windowTitle: "After", elements: [makeNode(id: 1, role: "AXButton", title: "Go")], isPartial: true))
+
+        XCTAssertFalse(ActionContract.evaluatePostcondition(for: key, before: nil, after: nil).passed)
+        XCTAssertFalse(ActionContract.evaluatePostcondition(for: key, before: nil, after: after).passed)
+        XCTAssertFalse(ActionContract.evaluatePostcondition(for: key, before: before, after: nil).passed)
+        XCTAssertFalse(ActionContract.evaluatePostcondition(for: key, before: partial, after: after).passed)
+        XCTAssertFalse(ActionContract.evaluatePostcondition(for: key, before: before, after: partial).passed)
+        XCTAssertTrue(ActionContract.evaluatePostcondition(for: key, before: before, after: after).passed)
+    }
+
+    func testComposerStopsWhenKeyStepHasNoDigestPair() async {
+        let metrics = SWMLiteMetrics(persistURL: nil)
+        let taskID = UUID()
+        metrics.beginTask(taskID: taskID, command: "submit report", swmEnabled: true)
+        let composer = SkillComposer(metrics: metrics, includeDefaults: false)
+        composer.register(ComposedSkill(
+            id: "missing-key-evidence", name: "Submit",
+            triggerPattern: "submit {query}", slots: ["query"],
+            steps: [ParameterizedStep(op: "key", key: "return")]
+        ))
+        guard let match = composer.match(command: "submit report") else { return XCTFail("expected match") }
+        let report = await composer.execute(match: match) { _ in
+            SkillStepObservation(ok: true, result: .performed)
+        }
+        XCTAssertFalse(report.completedAll)
+        XCTAssertEqual(report.continuation, .stop)
+        XCTAssertEqual(report.failureReason, "key press requires complete before/after digest evidence")
+        XCTAssertEqual(metrics.currentTaskSnapshot()?.contractMisses, 1)
+        XCTAssertEqual(metrics.currentTaskSnapshot()?.contractHits, 0)
+    }
+
     // MARK: - Ordinary planner routing boundary
 
     func testComposerRoutesToPlannerWhenFirstPreconditionFailsBeforeAnyAction() async {
@@ -196,10 +244,10 @@ final class SkillComposerRoutingTests: XCTestCase {
         XCTAssertTrue(report.failureReason?.contains("precondition") == true)
     }
 
-    func testComposerRoutesToPlannerOnlyWhenFirstStepIsProvenNotPerformed() async {
+    func testComposerStopsWhenGenericToolFailureReportsNotPerformed() async {
         let composer = SkillComposer(metrics: SWMLiteMetrics(persistURL: nil), includeDefaults: false)
         composer.register(ComposedSkill(
-            id: "proven-no-action", name: "Focus",
+            id: "generic-tool-failure", name: "Focus",
             triggerPattern: "focus {target}", slots: ["target"],
             steps: [ParameterizedStep(op: "focus_window", targetTemplate: "$target")]
         ))
@@ -211,7 +259,7 @@ final class SkillComposerRoutingTests: XCTestCase {
         }
         XCTAssertEqual(calls, 1)
         XCTAssertFalse(report.completedAll)
-        XCTAssertEqual(report.continuation, .routeToOrdinaryPlanner)
+        XCTAssertEqual(report.continuation, .stop)
     }
 
     func testComposerStopsAfterPerformedStepFailsVerification() async {

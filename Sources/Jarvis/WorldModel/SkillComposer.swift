@@ -119,8 +119,8 @@ public enum SkillContinuation: Sendable, Equatable {
     case completed
     /// Stop here: an action ran, its effect is uncertain, the user stopped it, or safety refused it.
     case stop
-    /// No side effect happened (a precondition failed before the first action, or the runtime
-    /// proved the first action did not happen), so the ordinary planner may take the request.
+    /// Static preflight failed before any action was invoked, so the ordinary planner may take
+    /// the request. A runtime tool failure after invocation never uses this route.
     case routeToOrdinaryPlanner
 }
 
@@ -264,7 +264,7 @@ public final class SkillComposer: @unchecked Sendable {
 
     /// Executes a matched parameterized skill step-by-step with `ActionContract` postcondition verification
     /// stopping on unmet preconditions or unverified outcomes. Ordinary planner handoff is allowed only
-    /// before any side effect or when the runtime proves the first step did not happen.
+    /// when preflight fails before any step is invoked; any invoked failure stops.
     public func execute(
         isolation: isolated (any Actor)? = #isolation,
         match: ComposedSkillMatch,
@@ -400,8 +400,6 @@ public final class SkillComposer: @unchecked Sendable {
             if eval.passed {
                 succeeded += 1
             } else {
-                let continuation: SkillContinuation = (obs.result == .notPerformed && !mayHaveRunAction && !plannerRoutingForbidden)
-                    ? .routeToOrdinaryPlanner : .stop
                 recordOutcome(skillID: match.skill.id, succeeded: false)
                 return SkillExecutionReport(
                     skillID: match.skill.id,
@@ -411,7 +409,7 @@ public final class SkillComposer: @unchecked Sendable {
                     completedAll: false,
                     failedAtIndex: index,
                     failureReason: eval.reason,
-                    continuation: continuation
+                    continuation: .stop
                 )
             }
         }
@@ -556,17 +554,31 @@ public final class SkillComposer: @unchecked Sendable {
 
     private static func isPlausibleSearchQuery(_ raw: String) -> Bool {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty, value.count <= queryMaxCharacters, !value.contains(";") else { return false }
-        let imperativeVerbs = "open|launch|go|navigate|click|press|type|save|close|quit|delete|remove|move|copy|create|make|set|turn|run|send|read|find|search|tell|show|write|edit|replace|switch|select|scroll|download|upload|buy|order|pay|call|message|email|check|add|put|fill|enter|use|try"
-        let patterns = [
-            "\\b(?:and|then|but|so|next|finally|after\\s+that)\\b[\\s,]+(?:also\\s+)?(?:please\\s+)?(?:\(imperativeVerbs))\\b",
-            "(?:[.!?]\\s*)(?:then\\b|next\\b|finally\\b|after\\s+that\\b|(?:please\\s+)?(?:\(imperativeVerbs))\\b)"
-        ]
-        let nsValue = value as NSString
-        let wholeRange = NSRange(location: 0, length: nsValue.length)
-        for pattern in patterns {
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
-            if regex.firstMatch(in: value, range: wholeRange) != nil { return false }
+        guard !value.isEmpty, value.count <= queryMaxCharacters else { return false }
+
+        // Unambiguous single-intent query grammar: no clause joiners, separators, or sentence
+        // boundaries. Ordinary single-phrase searches with words, numbers, quotes, apostrophes,
+        // hyphens, plus/star, slash, internal URL-like dots, and a trailing ?/! remain valid.
+        let clauseJoiners = "\\b(?:and|then|next|finally|but|so|also|please|plus)\\b"
+        if let regex = try? NSRegularExpression(pattern: clauseJoiners, options: [.caseInsensitive]) {
+            let nsValue = value as NSString
+            if regex.firstMatch(in: value, range: NSRange(location: 0, length: nsValue.length)) != nil {
+                return false
+            }
+        }
+
+        let scalars = Array(value.unicodeScalars)
+        for (index, scalar) in scalars.enumerated() {
+            if CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar) { continue }
+            if scalar == " " || scalar == "'" || scalar == "\"" || scalar == "-" || scalar == "+" || scalar == "*" || scalar == "/" {
+                continue
+            }
+            if scalar == "." {
+                if index + 1 < scalars.count, scalars[index + 1] == " " { return false }
+                continue
+            }
+            if (scalar == "?" || scalar == "!") && index == scalars.count - 1 { continue }
+            return false
         }
         return true
     }
