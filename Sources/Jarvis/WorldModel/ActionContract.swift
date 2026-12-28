@@ -376,16 +376,20 @@ public enum ActionContract {
         if stepFailed {
             return ContractEvaluation(actionKind: .pressKey, passed: false, reason: "key/hotkey failed", suggestedRecovery: .retryActionOnce)
         }
-        if let before, let after {
-            if before.app != after.app || !ScreenChange.isSameWindow(before, after) || before.popups.count != after.popups.count {
-                return ContractEvaluation(actionKind: .pressKey, passed: true, reason: "window/popup changed after key")
-            }
+        // A key press needs a fresh, complete before/after digest pair. Missing or partial evidence
+        // cannot prove the key did anything, and retrying it could duplicate the action.
+        guard let before, let after, !before.isPartial, !after.isPartial else {
+            return ContractEvaluation(
+                actionKind: .pressKey, passed: false,
+                reason: "key press requires complete before/after digest evidence",
+                suggestedRecovery: .none
+            )
+        }
+        if before.app != after.app || !ScreenChange.isSameWindow(before, after) || before.popups.count != after.popups.count {
+            return ContractEvaluation(actionKind: .pressKey, passed: true, reason: "window/popup changed after key")
         }
         if let diff, !diff.isEmpty {
             return ContractEvaluation(actionKind: .pressKey, passed: true, reason: "UI diff observed after key")
-        }
-        if before == nil || after == nil {
-            return ContractEvaluation(actionKind: .pressKey, passed: true, reason: "no digest pair to falsify")
         }
         return ContractEvaluation(actionKind: .pressKey, passed: false, reason: "key press produced no observable change", suggestedRecovery: .retryActionOnce)
     }

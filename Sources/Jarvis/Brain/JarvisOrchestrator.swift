@@ -14891,7 +14891,7 @@ extension JarvisOrchestrator {
     }
 
     /// Attempts to satisfy a recurring multi-step command via `SkillComposer` with `ActionContract` verification.
-    /// Returns nil only when no skill matches; matched failures stop without model fallback.
+    /// Returns nil when no skill matches or before any side effect; matched failures stop without model fallback.
     private func trySWMLiteSkillComposer(command: String, taskID: UUID) async -> (reply: String, succeeded: Bool)? {
         guard SWMLiteConfig.isEnabled else { return nil }
         let graph = WorldStateGraph.shared
@@ -14915,9 +14915,27 @@ extension JarvisOrchestrator {
                 let diff = ScreenChange.between(beforeDigest, afterDigest)
                 let ok: Bool
                 if case .done = outcome { ok = true } else { ok = false }
-                return SkillStepObservation(ok: ok, before: beforeDigest, after: afterDigest, diff: diff, pageURLAfter: pageURL)
+                let stepResult: SkillStepResult = switch outcome {
+                case .done: .performed
+                case .notDone: .notPerformed
+                case .unsure: .uncertain
+                case .declined: .declined
+                case .blocked: .blocked
+                case .interrupted: .interrupted
+                case .privateField: .privateField
+                }
+                return SkillStepObservation(
+                    ok: ok, before: beforeDigest, after: afterDigest, diff: diff,
+                    pageURLAfter: pageURL, result: stepResult
+                )
             }
         )
+        // Hand back to the ordinary planner only when the skill did not run (or the runtime proved
+        // it did nothing). Never replay after an action, uncertainty, user cancellation, or safety block.
+        if report.continuation == .routeToOrdinaryPlanner {
+            AppState.shared.appendLog("SWM-Lite SkillComposer: deferred to planner before any side effect (\(report.failureReason ?? "not completed"))")
+            return nil
+        }
         guard report.completedAll else {
             let message: String
             switch stopOutcome {
@@ -14926,7 +14944,12 @@ extension JarvisOrchestrator {
             case .interrupted: message = "I stopped because the action was interrupted."
             case .privateField: message = "I stopped because a private field has focus."
             case .notDone(let reason), .unsure(let reason): message = "I stopped: \(reason)"
-            default: message = "I stopped because I could not verify the action. Please check the screen before trying again."
+            default:
+                if let reason = report.failureReason, reason.hasPrefix("blocked by safety policy: ") {
+                    message = "I stopped because the action was blocked: \(reason.dropFirst("blocked by safety policy: ".count))"
+                } else {
+                    message = "I stopped because I could not verify the action. Please check the screen before trying again."
+                }
             }
             return (message, false)
         }
